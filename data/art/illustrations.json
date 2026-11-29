@@ -106,6 +106,18 @@
     "foundry_overseer": { "file": "foundry_overseer.jpg", "focus": [0.5, 0.3] },
     "dawnlight": { "file": "dawnlight.jpg", "focus": [0.5, 0.3] },
     "smother": { "file": "smother.jpg", "focus": [0.5, 0.3] },
-    "rootbreak": { "file": "rootbreak.jpg", "focus": [0.5, 0.3] }
+    "rootbreak": { "file": "rootbreak.jpg", "focus": [0.5, 0.3] },
+    "arc_cannon": { "file": "arc_cannon.jpg", "focus": [0.5, 0.3] },
+    "steam_juggernaut": { "file": "steam_juggernaut.jpg", "focus": [0.5, 0.3] },
+    "blazeheart_berserker": { "file": "blazeheart_berserker.jpg", "focus": [0.5, 0.3] },
+    "thorncrown_stag": { "file": "thorncrown_stag.jpg", "focus": [0.5, 0.3] },
+    "conclave_archon": { "file": "conclave_archon.jpg", "focus": [0.5, 0.3] },
+    "gravecaller_hag": { "file": "gravecaller_hag.jpg", "focus": [0.5, 0.3] },
+    "road_bandit": { "file": "road_bandit.jpg", "focus": [0.5, 0.3] },
+    "shieldbearer": { "file": "shieldbearer.jpg", "focus": [0.5, 0.3] },
+    "hedge_alchemist": { "file": "hedge_alchemist.jpg", "focus": [0.5, 0.3] },
+    "mercenary_captain": { "file": "mercenary_captain.jpg", "focus": [0.5, 0.3] },
+    "bounty_hunter": { "file": "bounty_hunter.jpg", "focus": [0.5, 0.3] },
+    "the_fateweaver": { "file": "the_fateweaver.jpg", "focus": [0.5, 0.3] }
   }
 }

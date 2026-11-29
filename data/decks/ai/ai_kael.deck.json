@@ -25,10 +25,6 @@
       "count": 3
     },
     {
-      "cardId": "lava_brute",
-      "count": 2
-    },
-    {
       "cardId": "magma_hurler",
       "count": 3
     },
@@ -55,6 +51,10 @@
     {
       "cardId": "forest_blaze",
       "count": 1
+    },
+    {
+      "cardId": "blazeheart_berserker",
+      "count": 2
     }
   ]
 }

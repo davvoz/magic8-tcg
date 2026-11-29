@@ -180,6 +180,15 @@ style : anime ritual
 no text
 ```
 
+### Blazeheart Berserker (`blazeheart_berserker`) — Season 3
+```
+background color: red-black-orange
+bare-chested berserker bursting through a burning city gate, twin axes raised, a blazing glow in the chest like a heart of fire, hair streaming flames, wild grin, smashing a wooden barricade, with red-black-orange war paint
+gender: male
+style : anime ritual
+no text
+```
+
 ## Iron
 
 ### Scrap Golem (`scrap_golem`)
@@ -347,6 +356,22 @@ no text
 background color: steel blue-navy-silver
 stern foundry forewoman in plated armour holding a glowing rod, automatons and golems standing straighter as their armour plates thicken, sparks in the air, with steel blue-navy-silver armour
 gender: female
+style : anime ritual
+no text
+```
+
+### Arc Cannon (`arc_cannon`) — magia — Season 3
+```
+background color: steel blue-navy-silver
+a heavy riveted cannon on an iron mount firing a crackling bolt of blue lightning, copper coils glowing on the barrel, the bolt striking a monstrous beast in the distance, with steel blue-navy-silver metal
+style : anime ritual
+no text
+```
+
+### Steam Juggernaut (`steam_juggernaut`) — Season 3
+```
+background color: steel blue-navy-silver
+colossal steam-powered war machine on iron tracks crashing through a stone wall, glowing boiler at its heart, smokestacks pouring white steam, tiny soldiers scattering before it, with steel blue-navy-silver plating
 style : anime ritual
 no text
 ```
@@ -551,6 +576,15 @@ style : anime ritual
 no text
 ```
 
+### Gravecaller Hag (`gravecaller_hag`) — Season 3
+```
+background color: purple-black-lilac
+hunched old hag in tattered robes in a misty graveyard, a lantern of lilac soulfire raised high, a skeletal warrior clawing its way out of an open grave at her call, crows on the tombstones, with purple-black-lilac clothes
+gender: female
+style : anime ritual
+no text
+```
+
 ## Verdant
 
 ### Moss Beetle (`moss_beetle`)
@@ -738,6 +772,14 @@ style : anime ritual
 no text
 ```
 
+### Thorncrown Stag (`thorncrown_stag`) — Season 3
+```
+background color: green-dark green-lime
+majestic giant stag with a crown of thorny antlers wrapped in vines and blooming flowers, striding through an ancient forest, crushing the undergrowth beneath its hooves, fireflies around it, with green-dark green-lime light
+style : anime ritual
+no text
+```
+
 ## Arcane
 
 ### Arcane Apprentice (`arcane_apprentice`)
@@ -899,6 +941,15 @@ style : anime ritual
 no text
 ```
 
+### Conclave Archon (`conclave_archon`) — Season 3
+```
+background color: blue-indigo-cyan
+regal archon floating above a circle of robed mages, wings made of glowing runes, a crown of light, both hands raised as the mages below glow brighter and stand taller, with blue-indigo-cyan robes
+gender: female
+style : anime ritual
+no text
+```
+
 ## Neutral
 
 ### Plains Scout (`plains_scout`)
@@ -991,3 +1042,58 @@ un ciuffo di erba magica curativa simboli magici benefici  with grey-olive-cream
 style : anime ritual
 no text
 ```
+
+### Road Bandit (`road_bandit`) — Season 3
+```
+background color: grey-olive-cream
+masked highwayman leaping out from behind a tree on a forest road, short curved blade in one hand and a stolen coin purse in the other, sly smile, with grey-olive-cream clothes
+gender: male
+style : anime ritual
+no text
+```
+
+### Shieldbearer (`shieldbearer`) — Season 3
+```
+background color: grey-olive-cream
+young soldier standing firm behind a huge old tower shield covered in dents, scratches and faded heraldry, the shield far older than him, guarding a stone archway, with grey-olive-cream clothes
+gender: male
+style : anime ritual
+no text
+```
+
+### Hedge Alchemist (`hedge_alchemist`) — Season 3
+```
+background color: grey-olive-cream
+wandering hedge alchemist with belts of vials and bundles of dried herbs, pouring a glowing green potion over a wounded traveller's arm, a small copper still bubbling beside her, with grey-olive-cream clothes
+gender: female
+style : anime ritual
+no text
+```
+
+### Mercenary Captain (`mercenary_captain`) — Season 3
+```
+background color: grey-olive-cream
+scarred mercenary captain charging forward at the head of a band of sellswords, sword pointing ahead, a heavy coin purse on the belt, banner without a crest behind him, with grey-olive-cream armour
+gender: male
+style : anime ritual
+no text
+```
+
+### Bounty Hunter (`bounty_hunter`) — Season 3
+```
+background color: grey-olive-cream
+hooded bounty hunter kneeling and aiming a crossbow, a wanted poster with only a sketched face nailed to the tree beside her, a bolt flying toward a snarling beast, with grey-olive-cream cloak
+gender: female
+style : anime ritual
+no text
+```
+
+### The Fateweaver (`the_fateweaver`) — Season 3
+```
+background color: grey-olive-cream
+ancient weaver of fate seated at a cosmic loom among the stars, threads of golden light running through her fingers, two glowing cards taking shape from the threads, a soft healing aura around her, legendary and serene, with grey-olive-cream robes
+gender: female
+style : anime ritual
+no text
+```
+

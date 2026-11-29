@@ -31,17 +31,18 @@ const COMPACT = Object.freeze({ margin: 8, inset: 4, button: Object.freeze({ wid
  *   onClose: () => void,
  *   startPage?: number,
  *   settled?: boolean,
- * }} options `settled`: every page shown at its end, without sound (previews, tests)
+ *   wheel?: readonly import("../../board/WheelSpin.js").WheelSector[],
+ * }} options `settled`: every page shown at its end, without sound (previews, tests); `wheel`: the Chaos Wheel's sectors, for a wheel page
  * @returns {SeasonNewsDialog}
  */
-export function buildSeasonNewsDialog({ viewport, news, cardOf, rarityOf, play, onClose, startPage = 0, settled = false }) {
+export function buildSeasonNewsDialog({ viewport, news, cardOf, rarityOf, play, onClose, startPage = 0, settled = false, wheel = [] }) {
   const compact = viewport.compact === true;
   const sizes = compact ? COMPACT : WIDE;
   const panelWidth = compact ? viewport.logicalWidth - 2 * COMPACT.margin : Math.min(WIDE.width, viewport.logicalWidth - 40);
   const panelHeight = compact ? viewport.logicalHeight - 2 * COMPACT.margin : Math.min(WIDE.height, viewport.logicalHeight - 40);
   const modal = new Modal({ id: "news", width: viewport.logicalWidth, height: viewport.logicalHeight, panelWidth, panelHeight, onDismiss: onClose });
   const { panel } = modal;
-  const show = new SeasonNewsShow({ id: "news.show", x: sizes.inset, y: sizes.inset, width: panelWidth - 2 * sizes.inset, height: panelHeight - 2 * sizes.inset, news, cardOf, rarityOf, play, compact, settled, startPage });
+  const show = new SeasonNewsShow({ id: "news.show", x: sizes.inset, y: sizes.inset, width: panelWidth - 2 * sizes.inset, height: panelHeight - 2 * sizes.inset, news, cardOf, rarityOf, play, compact, settled, startPage, wheel });
   panel.add(show);
   const { button } = sizes;
   const y = panelHeight - button.margin - button.height;

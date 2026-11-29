@@ -33,6 +33,7 @@ function toGame(row, players) {
     startedAt: fromNullableTimestamp(row.started_at),
     finishedAt: fromNullableTimestamp(row.finished_at),
     conditions: Object.freeze(row.conditions ?? []),
+    wheel: row.wheel ?? null,
     players: Object.freeze(
       players.map((player) =>
         Object.freeze({
@@ -65,9 +66,9 @@ export class PgGameRepository {
   async insertGame(game, created) {
     await this.#db.query(
       `INSERT INTO games (id, mode, status, network, protocol_version, engine_version, content_hash, secret_encrypted, seed_commit,
-                          engine_version_counter, last_event_seq, chain_head, created_at, conditions)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
-      [game.id, game.mode, game.status, game.network, game.protocolVersion, game.engineVersion, game.contentHash, Buffer.from(game.sealedSecret), game.seedCommit, game.version, created.event.i, created.head, toTimestamp(game.createdAt), JSON.stringify(game.conditions)],
+                          engine_version_counter, last_event_seq, chain_head, created_at, conditions, wheel)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      [game.id, game.mode, game.status, game.network, game.protocolVersion, game.engineVersion, game.contentHash, Buffer.from(game.sealedSecret), game.seedCommit, game.version, created.event.i, created.head, toTimestamp(game.createdAt), JSON.stringify(game.conditions), game.wheel],
     );
     for (const player of game.players) {
       await this.#db.query("INSERT INTO game_players (game_id, seat, user_id, account, deck_id, deck_snapshot, deck_commit, ai_profile) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)", [

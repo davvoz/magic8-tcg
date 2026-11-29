@@ -110,10 +110,11 @@ class ManualKeychain {
 
 /**
  * The server, and a way to bring players in (each signed in, with a deck, their client online).
- * @param {{ content?: object }} [options] `content`: the server's data, when a test changes it (e.g. a ranked season with an entry fee)
+ * @param {{ content?: object, chaosWheel?: boolean | object }} [options] `content`: the server's data, when a test changes it (e.g. a ranked season with an entry fee);
+ *   `chaosWheel`: the wheel games spin (true: the bundled one; none: it stays still)
  */
-export async function onlineWorld({ content } = {}) {
-  const setup = await buildTestApp({ signedMoves: true, ...(content === undefined ? {} : { content }) });
+export async function onlineWorld({ content, chaosWheel } = {}) {
+  const setup = await buildTestApp({ signedMoves: true, chaosWheel, ...(content === undefined ? {} : { content }) });
   const server = await listen(setup.app);
   // What the server's jobs do while a client waits for an order: the chain makes payments final, they are settled and fulfilled.
   const runJobs = async () => {

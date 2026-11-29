@@ -25,10 +25,6 @@
       "count": 3
     },
     {
-      "cardId": "ironbark_guardian",
-      "count": 2
-    },
-    {
       "cardId": "stampeding_boar",
       "count": 2
     },
@@ -67,6 +63,10 @@
     {
       "cardId": "rootbreak",
       "count": 1
+    },
+    {
+      "cardId": "thorncrown_stag",
+      "count": 2
     }
   ]
 }

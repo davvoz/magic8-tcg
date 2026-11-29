@@ -242,6 +242,7 @@ export class DeckSelectionScene extends SectionScene {
     }
     const seed = this.#app.createSeed();
     const coinSeed = this.#app.createSeed();
+    const wheelSeed = this.#app.createSeed();
     const others = this.#app.deckSelection.listRivalDecks().filter((option) => option.deck.id !== selected.deck.id);
     const rival = others.length === 0 ? selected : others[seedIndex(seed, others.length)];
     const human = this.#humanSeat();
@@ -252,6 +253,7 @@ export class DeckSelectionScene extends SectionScene {
       ],
       seed,
       coinSeed,
+      wheelSeed,
       aiDelayMs: this.services.theme.animation.mediumMs,
     });
     if (!created.ok) {

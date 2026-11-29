@@ -31,8 +31,9 @@ const MAX_CONSECUTIVE_AI_DECISIONS = 200;
 /**
  * @typedef {Readonly<{ events: readonly Readonly<Record<string, unknown>>[], version: number, playerId: string | null }>} SessionUpdate
  * @typedef {{ wait: () => Promise<void> }} MovePace what a non-human seat waits on before each move
- * @typedef {Readonly<{ seed: string, players: readonly Readonly<{ id: string, deck: readonly Readonly<{ cardId: string, count: number }>[] }>[] }>} MatchDealing
- *   what a game is dealt from: its seed, and each seat's deck in seating order (the first player first), cards in list order
+ * @typedef {Readonly<{ seed: string, players: readonly Readonly<{ id: string, deck: readonly Readonly<{ cardId: string, count: number }>[] }>[], wheel?: string }>} MatchDealing
+ *   what a game is dealt from: its seed, each seat's deck in seating order (the first player first), cards in list order,
+ *   and the Chaos Wheel slice whose rule it is played by, when the wheel spun
  * @typedef {MatchDealing & Readonly<{ moves: readonly Readonly<Record<string, unknown>>[] }>} MatchTranscript a game as it can be played again
  */
 
@@ -53,6 +54,8 @@ export class MatchSession {
   #accounts;
   /** @type {MatchDealing | null} */
   #setup;
+  /** The Chaos Wheel slice the game is played by (null: the wheel did not spin). @type {string | null} */
+  #wheelSlice;
   /** Every move the engine accepted, in order. @type {Readonly<Record<string, unknown>>[]} */
   #moves = [];
   #started = false;
@@ -63,14 +66,15 @@ export class MatchSession {
   #stopped = false;
 
   /**
-   * @param {{ engine: import("@magic8/engine/domain/game/GameEngine.js").GameEngine, controllers: ReadonlyMap<string, import("./PlayerController.contract.js").PlayerController>, scheduler: import("../ports/Scheduler.contract.js").Scheduler, logger: import("../ports/Logger.contract.js").Logger, aiDelayMs?: number, pace?: MovePace | null, viewerId?: string | null, openingToss?: import("./CoinToss.js").CoinToss | null, accounts?: ReadonlyMap<string, string>, setup?: MatchDealing | null }} deps
+   * @param {{ engine: import("@magic8/engine/domain/game/GameEngine.js").GameEngine, controllers: ReadonlyMap<string, import("./PlayerController.contract.js").PlayerController>, scheduler: import("../ports/Scheduler.contract.js").Scheduler, logger: import("../ports/Logger.contract.js").Logger, aiDelayMs?: number, pace?: MovePace | null, viewerId?: string | null, openingToss?: import("./CoinToss.js").CoinToss | null, accounts?: ReadonlyMap<string, string>, setup?: MatchDealing | null, wheelSlice?: string | null }} deps
    *   `pace`: what the non-human seats wait on before each move, instead of `aiDelayMs`;
    *   `viewerId`: with no human seat, the seat whose side the board shows (null: a spectator's board);
    *   `openingToss`: the toss that seated the engine's first player, to be shown before the match begins;
    *   `accounts`: the STEEM account playing each seat that has one (the signed-in player; never the AI);
-   *   `setup`: what the engine was dealt from, for a game that may be played again (see `transcript`)
+   *   `setup`: what the engine was dealt from, for a game that may be played again (see `transcript`);
+   *   `wheelSlice`: the Chaos Wheel slice the engine plays by, to be shown spinning after the toss
    */
-  constructor({ engine, controllers, scheduler, logger, aiDelayMs = 0, pace = null, viewerId = null, openingToss = null, accounts = new Map(), setup = null }) {
+  constructor({ engine, controllers, scheduler, logger, aiDelayMs = 0, pace = null, viewerId = null, openingToss = null, accounts = new Map(), setup = null, wheelSlice = null }) {
     this.#engine = engine;
     this.#controllers = new Map(controllers);
     this.#scheduler = scheduler;
@@ -81,6 +85,7 @@ export class MatchSession {
     this.#openingToss = openingToss;
     this.#accounts = new Map(accounts);
     this.#setup = setup;
+    this.#wheelSlice = wheelSlice;
   }
 
   get isOver() {
@@ -99,6 +104,16 @@ export class MatchSession {
   /** The coin toss to show before the first turn; null once the match has begun (or when nobody tossed). */
   get openingToss() {
     return this.#started ? null : this.#openingToss;
+  }
+
+  /** The Chaos Wheel slice the game is played by; null when the wheel did not spin. */
+  get wheelSlice() {
+    return this.#wheelSlice;
+  }
+
+  /** The slice to show the wheel landing on before the first turn; null once the match has begun (or with no spin). */
+  get openingSpin() {
+    return this.#started ? null : this.#wheelSlice;
   }
 
   /** No decision clock offline: practice and hot-seat matches are untimed. */

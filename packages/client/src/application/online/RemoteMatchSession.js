@@ -20,7 +20,8 @@
  * Who plays first was settled by the server's committed seed; the opening
  * update says who (GAME_STARTED). Until anyone moves, the session offers that
  * outcome as a coin toss to show (`openingToss`), with the faces drawn from
- * the game id so both players see the same coin.
+ * the game id so both players see the same coin, and then the Chaos Wheel
+ * landing on the slice the game is played by (`openingSpin`), when it spun.
  */
 import { fail, ok } from "@magic8/engine/shared/Result.js";
 import { GameEventType } from "@magic8/engine/domain/game/GameEventType.js";
@@ -58,6 +59,8 @@ export class RemoteMatchSession {
   #result = null;
   /** The game's opening, once seen: who plays first, and the version it left the game at. @type {{ firstPlayerId: string, version: number } | null} */
   #opening = null;
+  /** The Chaos Wheel slice the game is played by, as the server's views name it (null: the wheel did not spin). @type {string | null} */
+  #wheelSlice = null;
   /** @type {Set<(update: { events: readonly any[], version: number, playerId: string | null }) => void>} */
   #listeners = new Set();
 
@@ -137,6 +140,16 @@ export class RemoteMatchSession {
     return CoinToss.decided({ playerIds, firstPlayerId: opening.firstPlayerId, random: ChaChaRandom.fromSeed(textSeed(this.#gameId)) });
   }
 
+  /** The Chaos Wheel slice the game is played by; null when the wheel did not spin. */
+  get wheelSlice() {
+    return this.#wheelSlice;
+  }
+
+  /** The slice to show the wheel landing on, while the coin toss is still to be shown; null after that. */
+  get openingSpin() {
+    return this.openingToss === null ? null : this.#wheelSlice;
+  }
+
   /** The server starts online games: nothing to do here. */
   begin() {
     return ok(undefined);
@@ -155,7 +168,7 @@ export class RemoteMatchSession {
 
   /**
    * A state (and the events that led to it) from the server.
-   * @param {{ version: number, snapshot: any, events?: readonly any[], protocol?: number, clock?: MatchClock }} update
+   * @param {{ version: number, snapshot: any, events?: readonly any[], protocol?: number, clock?: MatchClock, wheel?: string | null }} update
    */
   apply(update) {
     if (update.snapshot === null || update.snapshot === undefined || update.version < this.#version) {
@@ -165,6 +178,7 @@ export class RemoteMatchSession {
     this.#version = update.version;
     this.#protocol = typeof update.protocol === "number" ? update.protocol : this.#protocol;
     this.#clock = update.clock ?? this.#clock;
+    this.#wheelSlice = typeof update.wheel === "string" ? update.wheel : this.#wheelSlice;
     this.#noteOpening(update.events ?? [], update.version);
     const published = Object.freeze({ events: update.events ?? [], version: update.version, playerId: null });
     for (const listener of this.#listeners) {

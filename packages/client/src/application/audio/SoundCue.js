@@ -5,7 +5,8 @@
  * sound is a new cue here and a patch registered for it there; nothing that
  * plays cues changes.
  *
- * Grouped by where they are heard: the interface, the opening toss, the
+ * Grouped by where they are heard: the interface, the opening toss and the
+ * Chaos Wheel, the
  * cards, spells and abilities, combat, the turn and its clock, the end of a
  * match, and the economy (shop, market, collection).
  */
@@ -26,6 +27,9 @@ export const SoundCue = Object.freeze({
   COIN_TOSS: "coin.toss",
   COIN_LAND: "coin.land",
   TOSS_VERDICT: "coin.verdict",
+
+  // The Chaos Wheel: a click for every sector going by under the pointer
+  WHEEL_TICK: "wheel.tick",
 
   // Cards
   CARD_DRAW: "card.draw",
@@ -94,6 +98,8 @@ export const CUE_MIN_GAP_MS = Object.freeze({
   [SoundCue.NOTIFY_BAD]: 400,
   [SoundCue.CLOCK_TICK]: 0,
   [SoundCue.CLOCK_URGENT]: 0,
+  // Racing, the wheel clicks faster than this: the clicks blur into a rattle, as a real flapper's do.
+  [SoundCue.WHEEL_TICK]: 28,
 });
 
 /** The background music, by where the player is. */

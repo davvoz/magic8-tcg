@@ -21,7 +21,10 @@
  * A session that offers an opening toss has it played first (CoinFlip,
  * drawn by CoinTossNode over the board): until the coin has landed and the
  * verdict faded, nothing can be played and the board does not tell whose
- * turn it is. Then the scene asks the session to `begin()`.
+ * turn it is. A session whose game spun the Chaos Wheel (docs/tcg/30) has
+ * the wheel played next (WheelSpin, drawn by ChaosWheelNode), and play is
+ * held back the same way until it has stopped and faded. Then the scene asks
+ * the session to `begin()`.
  *
  * Moves wait their turn the same way: while the board is still playing out
  * what happened (the presenter is busy) or a move is on its way to the
@@ -98,6 +101,8 @@ import { ClockNode } from "../board/ClockNode.js";
 import { CoachFocus, CoachHint, CoachSpotlight, buildCoachCard } from "../board/CoachCard.js";
 import { CoinFlip } from "../board/CoinFlip.js";
 import { CoinTossNode } from "../board/CoinTossNode.js";
+import { ChaosWheelNode } from "../board/ChaosWheelNode.js";
+import { WheelSpin } from "../board/WheelSpin.js";
 import { EffectsNode } from "../board/EffectsNode.js";
 import { GameOverNode } from "../board/GameOverNode.js";
 import { HelpHeadline, HelpPointers, rowPointers } from "../board/HelpOverlay.js";
@@ -134,6 +139,12 @@ import { Scene } from "./Scene.js";
 import { SceneId } from "./sceneIds.js";
 
 /** The whole match, in practice; the log scrolls. */
+/**
+ * What the board needs of the Chaos Wheel: its slices, to draw it spinning and to name the one a game was played by.
+ * @typedef {Pick<import("@magic8/engine/domain/conditions/ChaosWheel.js").ChaosWheel, "slices" | "totalWeight" | "slice">} BoardWheel
+ */
+/** No wheel: no slice is ever shown. @type {BoardWheel} */
+const NO_WHEEL = Object.freeze({ slices: Object.freeze([]), totalWeight: 0, slice: () => undefined });
 const MAX_LOG_ENTRIES = 200;
 /** Updates allowed to wait their turn (however many beats each has); past this the oldest are shown at once, unanimated, so a fast match cannot leave the board far behind. */
 const MAX_BACKLOG = 6;
@@ -217,6 +228,10 @@ export class MatchScene extends Scene {
   #resultSinceMs = 0;
   /** The opening coin toss being played, null once it is over (or when there was none). @type {CoinFlip | null} */
   #coinFlip = null;
+  /** The Chaos Wheel being spun after the toss, null once it is over (or when the game did not spin it). @type {WheelSpin | null} */
+  #wheelSpin = null;
+  /** The Chaos Wheel, to name the slice a game was played by. @type {BoardWheel} */
+  #wheel;
   #now;
   /** The clock's last displayed whole second, so ticking asks for a redraw only when the number on screen would change. @type {number | null} */
   #clockSecondShown = null;
@@ -286,13 +301,15 @@ export class MatchScene extends Scene {
   /** @param {import("./Scene.js").SceneServices} services */
   /**
    * @param {import("./Scene.js").SceneServices} services
-   * @param {{ rarityOf?: (cardId: string) => string | null, now?: () => number, audio?: MatchScene["audio"], help?: import("../../application/help/HelpSettings.js").HelpSettings, characterName?: (account: string) => string | null, challengeStep?: (account: string, outcome: "win" | "loss" | "draw") => string | null, voice?: MatchScene["voice"], sharing?: MatchScene["sharing"] }} [cards] how rare a card is, for the inspect view; `now`: for the decision clock;
+   * @param {{ rarityOf?: (cardId: string) => string | null, now?: () => number, audio?: MatchScene["audio"], help?: import("../../application/help/HelpSettings.js").HelpSettings, characterName?: (account: string) => string | null, challengeStep?: (account: string, outcome: "win" | "loss" | "draw") => string | null, voice?: MatchScene["voice"], sharing?: MatchScene["sharing"], wheel?: BoardWheel }} [cards] how rare a card is, for the inspect view; `now`: for the decision clock;
    *   `audio`: the sound settings (AudioService), opened from the battle log; `help`: whether the match help is on; `characterName`: a daily challenge's character's name, from its seat;
    *   `challengeStep`: after a daily challenge, what going back to the challenges offers ("Next challenge"), from the character's seat;
-   *   `voice`: what the character says, shown as a bubble by its seat; `sharing`: posting the result as a ping on cur8.fun
+   *   `voice`: what the character says, shown as a bubble by its seat; `sharing`: posting the result as a ping on cur8.fun;
+   *   `wheel`: the Chaos Wheel, whose slices the games name (none: the still wheel, no slice is shown)
    */
-  constructor(services, { rarityOf = () => null, now = () => Date.now(), audio, help, characterName = () => null, challengeStep = () => null, voice, sharing } = {}) {
+  constructor(services, { rarityOf = () => null, now = () => Date.now(), audio, help, characterName = () => null, challengeStep = () => null, voice, sharing, wheel = NO_WHEEL } = {}) {
     super(services);
+    this.#wheel = wheel;
     this.#characterName = characterName;
     this.#challengeStep = challengeStep;
     this.#voice = voice;
@@ -335,6 +352,7 @@ export class MatchScene extends Scene {
     this.#soundscape = new MatchSoundscape({ sound: this.services.sound, animation: this.services.theme.animation, viewerId: this.#spectating ? "" : this.#playerId });
     const toss = session.openingToss;
     this.#coinFlip = toss === null ? null : new CoinFlip({ toss, animation: this.services.theme.animation });
+    this.#wheelSpin = this.#spinFor(session);
     this.#unsubscribe = session.subscribe((update) => this.#onUpdate(update));
     // Muted from anywhere (M): the Sound buttons say so without a rebuild.
     this.#unsubscribeAudio = this.#audio?.subscribe((settings) => {
@@ -354,9 +372,22 @@ export class MatchScene extends Scene {
     this.#listenToChat(session);
     this.#taken = session.snapshotFor(this.#playerId);
     this.#show({ snapshot: this.#taken, events: [], chained: false }, false);
-    if (this.#coinFlip === null) {
+    if (!this.isTossing) {
       this.#begin();
     }
+  }
+
+  /**
+   * The wheel to spin before the first turn: the session's opening slice, when this board knows the wheel it is on.
+   * @param {import("../../application/match/MatchSession.js").MatchSession | import("../../application/online/RemoteMatchSession.js").RemoteMatchSession} session
+   * @returns {WheelSpin | null}
+   */
+  #spinFor(session) {
+    const sliceId = session.openingSpin ?? null;
+    if (sliceId === null || this.#wheel.slice(sliceId) === undefined) {
+      return null;
+    }
+    return new WheelSpin({ wheel: this.#wheel, sliceId, animation: this.services.theme.animation });
   }
 
   /**
@@ -384,6 +415,7 @@ export class MatchScene extends Scene {
     this.#unsubscribeChat?.();
     this.#unsubscribeChat = null;
     this.#coinFlip = null;
+    this.#wheelSpin = null;
   }
 
   /** What a daily challenge's character says, if the scene shows its lines. */
@@ -565,10 +597,10 @@ export class MatchScene extends Scene {
   /** @param {number} dtMs */
   update(dtMs) {
     const inputChanged = super.update(dtMs);
-    const tossChanged = this.#advanceCoinFlip(dtMs);
+    const tossChanged = this.#advanceCoinFlip(dtMs) || this.#advanceWheelSpin(dtMs);
     const presented = this.#presenter.update(dtMs);
     // Heard before the next beat is shown: a spell strikes, then what it did lands.
-    this.#soundscape?.follow({ presenter: this.#presenter, toss: this.#coinFlip, ending: this.#ending });
+    this.#soundscape?.follow({ presenter: this.#presenter, toss: this.#coinFlip, wheel: this.#coinFlip === null ? this.#wheelSpin : null, ending: this.#ending });
     const caughtUp = this.#showNextStep();
     const overlays = this.#advanceOverlays(dtMs);
     this.#elapsedMs += dtMs;
@@ -632,9 +664,9 @@ export class MatchScene extends Scene {
     return true;
   }
 
-  /** True while the opening coin toss is being played. */
+  /** True while the opening is being played: the coin toss, then the Chaos Wheel. */
   get isTossing() {
-    return this.#coinFlip !== null;
+    return this.#coinFlip !== null || this.#wheelSpin !== null;
   }
 
   /**
@@ -652,6 +684,28 @@ export class MatchScene extends Scene {
       return changed;
     }
     this.#coinFlip = null;
+    this.#rebuild();
+    if (this.#wheelSpin === null) {
+      this.#begin();
+    }
+    return true;
+  }
+
+  /**
+   * Moves the wheel on once the coin has landed; once it is over, lifts it off the board and lets the match begin.
+   * @param {number} dtMs
+   * @returns {boolean} whether a render is needed
+   */
+  #advanceWheelSpin(dtMs) {
+    const spin = this.#wheelSpin;
+    if (spin === null || this.#coinFlip !== null) {
+      return false;
+    }
+    const changed = spin.update(dtMs);
+    if (!spin.isDone) {
+      return changed;
+    }
+    this.#wheelSpin = null;
     this.#rebuild();
     this.#begin();
     return true;
@@ -987,6 +1041,7 @@ export class MatchScene extends Scene {
     this.#buildHelpPointers(snapshot, layout, interaction);
     this.#buildCoach(snapshot, layout, interaction);
     this.#buildCoinToss(snapshot);
+    this.#buildWheelSpin();
     this.#buildEnding(layout);
     this.#reopen(reopen, snapshot);
     const scope = this.modal ?? this.root;
@@ -1166,7 +1221,7 @@ export class MatchScene extends Scene {
    */
   #promptFor(snapshot, interaction) {
     if (this.isTossing) {
-      return "Tossing a coin for the first turn…";
+      return this.#coinFlip === null ? "Spinning the Chaos Wheel…" : "Tossing a coin for the first turn…";
     }
     if (this.#spectating || this.#watching) {
       const players = snapshot.players.map((player) => this.#displayName(snapshot, player.id)).join(" vs ");
@@ -1380,6 +1435,16 @@ export class MatchScene extends Scene {
     this.#rebuild();
   }
 
+  /** The Chaos Wheel over everything else, once the coin has landed and while it turns. */
+  #buildWheelSpin() {
+    const spin = this.#wheelSpin;
+    if (spin === null || this.#coinFlip !== null) {
+      return;
+    }
+    const { viewport } = this.services;
+    this.root.add(new ChaosWheelNode({ spin, ...viewport.bounds, stage: viewport.safeBounds }));
+  }
+
   /**
    * The toss over everything else, while it lasts.
    * @param {Snapshot} snapshot
@@ -1590,7 +1655,9 @@ export class MatchScene extends Scene {
    */
   #showRules(snapshot) {
     const { viewport } = this.services;
-    const lines = conditionsOf(snapshot).map((condition) => describeCondition(condition, { viewerId: this.#spectating ? null : this.#playerId, nameOf: (playerId) => this.#displayName(snapshot, playerId) }));
+    const slice = this.#wheelSlice();
+    const described = conditionsOf(snapshot).map((condition) => describeCondition(condition, { viewerId: this.#spectating ? null : this.#playerId, nameOf: (playerId) => this.#displayName(snapshot, playerId) }));
+    const lines = slice === null ? described : [`Chaos Wheel: ${slice.name}`, ...described];
     const panelWidth = Math.min(LOG_MODAL.width, viewport.logicalWidth - 2 * LOG_MODAL.margin);
     const panelHeight = Math.min(LOG_MODAL.height, viewport.logicalHeight - 2 * LOG_MODAL.margin);
     const modal = new Modal({ id: "rules", width: viewport.logicalWidth, height: viewport.logicalHeight, panelWidth, panelHeight, onDismiss: () => this.closeModal() });
@@ -1604,6 +1671,15 @@ export class MatchScene extends Scene {
     lines.forEach((line, index) => panel.add(new TextBlock({ id: `rules.${index}`, x: inset, y: top + index * lineHeight, width: panelWidth - 2 * inset, height: lineHeight, text: `• ${line}.`, size: "body", colorKey: "text" })));
     this.openModal(modal);
     this.focus(close);
+  }
+
+  /**
+   * The Chaos Wheel slice the game is played by, when it spun and this board knows the wheel.
+   * @returns {import("@magic8/engine/domain/conditions/ChaosWheel.js").WheelSlice | null}
+   */
+  #wheelSlice() {
+    const sliceId = this.#session?.wheelSlice ?? null;
+    return sliceId === null ? null : this.#wheel.slice(sliceId) ?? null;
   }
 
   /** The sound settings over the board; the match plays on underneath. */

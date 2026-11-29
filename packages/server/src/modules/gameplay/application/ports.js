@@ -11,8 +11,9 @@
  *   id: string, mode: string, status: string, network: string, protocolVersion: number, engineVersion: string, contentHash: string,
  *   sealedSecret: Uint8Array, seedCommit: string, firstSeat: string | null, winnerSeat: string | null, endReason: string | null,
  *   version: number, lastEventSeq: number, chainHead: string, createdAt: number, startedAt: number | null, finishedAt: number | null,
- *   players: readonly StoredPlayer[], conditions: readonly Readonly<Record<string, unknown>>[],
- * }>} StoredGame `conditions`: the game's match conditions as GAME_CREATED records them (none: empty)
+ *   players: readonly StoredPlayer[], conditions: readonly Readonly<Record<string, unknown>>[], wheel: string | null,
+ * }>} StoredGame `conditions`: the game's match conditions as GAME_CREATED records them (none: empty);
+ *   `wheel`: the Chaos Wheel slice the game landed on, its rule among the conditions (null: the wheel did not spin)
  * @typedef {Readonly<{ status?: string, version?: number, firstSeat?: string, winnerSeat?: string | null, endReason?: string, startedAt?: number, finishedAt?: number }>} GameChanges
  *
  * @typedef {object} GameRepository

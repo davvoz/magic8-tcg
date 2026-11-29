@@ -21,10 +21,6 @@
       "count": 3
     },
     {
-      "cardId": "wandering_sellsword",
-      "count": 2
-    },
-    {
       "cardId": "stone_guardian",
       "count": 2
     },
@@ -62,6 +58,14 @@
     },
     {
       "cardId": "wake_the_dead",
+      "count": 1
+    },
+    {
+      "cardId": "gravecaller_hag",
+      "count": 1
+    },
+    {
+      "cardId": "bounty_hunter",
       "count": 1
     }
   ]

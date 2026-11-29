@@ -20,7 +20,17 @@
  * basic[:style] or search:level[:style] (application/match/AiOpponents.js),
  * e.g. --versus=search:5,basic.
  *
- *   node tools/simulate.js [gamesPerPairing=25] [deckId,deckId,...] [--ai] [--styles | --versus=ai,ai]
+ * With --ai-spec=ai both seats of the round robin are that AI instead of
+ * BasicAi (e.g. --ai-spec=search:5, the AI the challenges and practice use).
+ *
+ * With --wheel every game of the round robin spins the Chaos Wheel
+ * (data/rules/chaos-wheel.json, docs/tcg/30) and is played by the slice it
+ * lands on. With --wheel=each the round robin is played once per slice,
+ * every game by that slice, and a table shows each deck's win rate under
+ * each slice, and how far the slice moves a deck from its calm one: the
+ * slices that move a deck too far are the ones to soften.
+ *
+ *   node tools/simulate.js [gamesPerPairing=25] [deckId,deckId,...] [--ai] [--ai-spec=ai] [--wheel | --wheel=each] [--styles | --versus=ai,ai]
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -29,6 +39,7 @@ import { loadContent } from "../src/application/content/ContentService.js";
 import { deckMix } from "../src/application/decks/deckMix.js";
 import { AI_STYLES, AiStyle } from "@magic8/engine/domain/ai/BasicAi.js";
 import { buildAiDecks } from "@magic8/engine/domain/content/AiDecks.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
 import { AiOpponentFactory, describeAiSpec, parseAiSpec } from "../src/application/match/AiOpponents.js";
 import { BasicAiController } from "../src/application/match/BasicAiController.js";
 import { MatchSetupService } from "../src/application/match/MatchSetupService.js";
@@ -73,20 +84,41 @@ function aiDecksOf(content) {
   return decks.value;
 }
 
+/** The bundled Chaos Wheel, spinning for the simulated games whatever modes it names. */
+function bundledWheel() {
+  const wheel = ChaosWheel.fromPlain({ ...readJson("rules/chaos-wheel.json"), modes: ["practice"] });
+  if (!wheel.ok) {
+    throw new Error(`chaos wheel invalid: ${wheel.error.message}`);
+  }
+  return wheel.value;
+}
+
+/**
+ * A wheel that always lands on one slice of `wheel`.
+ * @param {ChaosWheel} wheel
+ * @param {import("@magic8/engine/domain/conditions/ChaosWheel.js").WheelSlice} slice
+ */
+function onlySlice(wheel, slice) {
+  const { rule, ...rest } = slice;
+  return /** @type {ChaosWheel} */ (ChaosWheel.fromPlain({ schemaVersion: 1, modes: wheel.modes, slices: [rule === null ? rest : slice] }).value);
+}
+
 /** BasicAi controllers playing these styles, seat "a" first. */
 const basicControllers = (styles = [AiStyle.BALANCED, AiStyle.BALANCED]) => styles.map((style) => new BasicAiController(style));
 
 /**
  * One AI-vs-AI game; seat "a" plays `first` with the first controller.
+ * `wheelSeed`: the game spins the setup's wheel from it (none: no spin).
  * @returns {Promise<{ winner: "a" | "b" | null, turns: number }>}
  */
-async function playGame(setup, [first, second], seed, controllers = basicControllers()) {
+async function playGame(setup, [first, second], seed, { controllers = basicControllers(), wheelSeed = undefined } = {}) {
   const created = setup.createMatch({
     seats: [
       { id: "a", name: first.name, deckList: first, controller: controllers[0] },
       { id: "b", name: second.name, deckList: second, controller: controllers[1] },
     ],
     seed,
+    wheelSeed,
   });
   if (!created.ok) {
     throw new Error(created.error.message);
@@ -264,7 +296,7 @@ async function simulateStyles(setup, decks, games) {
   for (const pairing of styledPairings(decks)) {
     for (let seed = 1; seed <= games; seed += 1) {
       played += 1;
-      const { winner } = await playGame(setup, pairing.decks, seed * 7919 + played, basicControllers(pairing.styles));
+      const { winner } = await playGame(setup, pairing.decks, seed * 7919 + played, { controllers: basicControllers(pairing.styles) });
       standings.add(pairing, winner);
     }
   }
@@ -318,11 +350,54 @@ async function simulateVersus({ setup, opponents, decks, games }, [first, second
     for (let seed = 1; seed <= games; seed += 1) {
       const firstSeat = standings.games % 2 === 0 ? "a" : "b";
       const controllers = [opponents.controllerFor(first, `${seed}`), opponents.controllerFor(second, `${seed}`)];
-      const { winner } = await playGame(setup, pairing, seed * 7919 + standings.games, firstSeat === "a" ? controllers : controllers.reverse());
+      const { winner } = await playGame(setup, pairing, seed * 7919 + standings.games, { controllers: firstSeat === "a" ? controllers : controllers.reverse() });
       standings.add(pairing[firstSeat === "a" ? 0 : 1], winner === firstSeat, winner === null);
     }
   }
   standings.print(decks, [describeAiSpec(first), describeAiSpec(second)], performance.now() - started);
+}
+
+/**
+ * The round robin: every ordered pairing of distinct decks, `games` games each.
+ * @param {{ setup: MatchSetupService, decks: readonly any[], games: number, controllersFor: (seed: number) => any[], spins: boolean }} run
+ *   `controllersFor`: the two seats' controllers for a game; `spins`: whether each game spins the setup's wheel
+ */
+async function roundRobin({ setup, decks, games, controllersFor, spins }) {
+  const standings = new Standings(decks);
+  for (const [first, second] of pairings(decks)) {
+    for (let seed = 1; seed <= games; seed += 1) {
+      const gameSeed = seed * 1000 + standings.totals.games;
+      const result = await playGame(setup, [first, second], gameSeed, { controllers: controllersFor(gameSeed), wheelSeed: spins ? gameSeed * 31 + 7 : undefined });
+      standings.add(first, second, result);
+    }
+  }
+  return standings;
+}
+
+/**
+ * The round robin once per slice of the wheel, every game by that slice: each deck's win rate under each, and the
+ * most any deck moves from its calm one (the swing).
+ * @param {{ content: any, effects: any, logger: MemoryLogger, decks: readonly any[], games: number, controllersFor: (seed: number) => any[] }} run
+ */
+async function simulateEachSlice({ content, effects, logger, decks, games, controllersFor }) {
+  const wheel = bundledWheel();
+  const runs = new Map();
+  for (const slice of wheel.slices) {
+    const setup = new MatchSetupService({ content, effects, scheduler: immediateScheduler, logger, wheel: onlySlice(wheel, slice) });
+    runs.set(slice.id, await roundRobin({ setup, decks, games, controllersFor, spins: true }));
+  }
+  const calm = runs.get(wheel.slices.find((slice) => slice.rule === null)?.id ?? "");
+  const rateOf = (deck, standings) => {
+    const { wins, games: played } = standings.record.get(deck.id);
+    return wins / Math.max(1, played);
+  };
+  console.log(tableHeader("slice", ["1st seat", "turns", "swing", ...decks.map((deck) => deck.id.replace("ai_", "").slice(0, CELL))]));
+  for (const slice of wheel.slices) {
+    const standings = runs.get(slice.id);
+    const { games: played, firstSeatWins, turns } = standings.totals;
+    const swing = calm === undefined ? 0 : Math.max(...decks.map((deck) => Math.abs(rateOf(deck, standings) - rateOf(deck, calm))));
+    console.log(slice.id.padEnd(20) + [percent(firstSeatWins, played), (turns / played).toFixed(1), percent(swing, 1), ...decks.map((deck) => percent(rateOf(deck, standings), 1))].map(cell).join(""));
+  }
 }
 
 async function main() {
@@ -332,7 +407,13 @@ async function main() {
   const effects = createCoreEffectRegistry();
   const content = await loadBundled(effects);
   const logger = new MemoryLogger();
-  const setup = new MatchSetupService({ content, effects, scheduler: immediateScheduler, logger });
+  const spins = flags.includes("--wheel");
+  const setup = new MatchSetupService({ content, effects, scheduler: immediateScheduler, logger, ...(spins ? { wheel: bundledWheel() } : {}) });
+  const opponents = new AiOpponentFactory({ content, effects });
+  const aiSpec = flags.find((flag) => flag.startsWith("--ai-spec="));
+  const spec = aiSpec === undefined ? null : parseAiSpec(aiSpec.slice("--ai-spec=".length));
+  /** @param {number} seed */
+  const controllersFor = (seed) => (spec === null ? basicControllers() : [opponents.controllerFor(spec, `a${seed}`), opponents.controllerFor(spec, `b${seed}`)]);
   const decks = selectDecks(flags.includes("--ai") ? aiDecksOf(content) : content.preconDecks, decksArg);
   if (flags.includes("--styles")) {
     await simulateStyles(setup, decks, games);
@@ -344,19 +425,15 @@ async function main() {
     if (specs.length !== 2) {
       throw new Error("--versus takes two AIs, e.g. --versus=search:5,basic");
     }
-    await simulateVersus({ setup, opponents: new AiOpponentFactory({ content, effects }), decks, games }, specs);
+    await simulateVersus({ setup, opponents, decks, games }, specs);
     return;
   }
-  const standings = new Standings(decks);
-  const { totals, record, matchups } = standings;
-  const started = performance.now();
-
-  for (const [first, second] of pairings(decks)) {
-    for (let seed = 1; seed <= games; seed += 1) {
-      const result = await playGame(setup, [first, second], seed * 1000 + totals.games);
-      standings.add(first, second, result);
-    }
+  if (flags.includes("--wheel=each")) {
+    await simulateEachSlice({ content, effects, logger, decks, games, controllersFor });
+    return;
   }
+  const started = performance.now();
+  const { totals, record, matchups } = await roundRobin({ setup, decks, games, controllersFor, spins });
 
   const elapsed = performance.now() - started;
   console.log(`${totals.games} games, ${(elapsed / totals.games).toFixed(1)} ms/game, average ${(totals.turns / totals.games).toFixed(1)} turns, ${totals.draws} draws`);

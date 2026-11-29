@@ -14,7 +14,7 @@
     },
     {
       "cardId": "rivet_hound",
-      "count": 3
+      "count": 1
     },
     {
       "cardId": "iron_watcher",
@@ -27,10 +27,6 @@
     {
       "cardId": "sentry_turret",
       "count": 2
-    },
-    {
-      "cardId": "traveling_merchant",
-      "count": 1
     },
     {
       "cardId": "forge_warden",
@@ -62,6 +58,14 @@
     },
     {
       "cardId": "cold_iron",
+      "count": 1
+    },
+    {
+      "cardId": "arc_cannon",
+      "count": 2
+    },
+    {
+      "cardId": "steam_juggernaut",
       "count": 1
     }
   ]

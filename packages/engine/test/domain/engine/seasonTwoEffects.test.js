@@ -40,7 +40,7 @@ describe("damage_faction", () => {
     const result = engine.execute(playCard(P1, id(P1, HAND)));
     assert.equal(result.ok, true, JSON.stringify(result));
     assert.deepEqual(board(player(engine, P1)), ["rune_warden 3/4"]);
-    assert.deepEqual(board(player(engine, P2)), ["bone_colossus 5/3", "tomb_knight 4/3", "scrap_golem 1/2"]);
+    assert.deepEqual(board(player(engine, P2)), ["bone_colossus 5/2", "tomb_knight 4/2", "scrap_golem 1/2"]);
   });
 
   it("cannot be cast without a friendly creature to sacrifice", () => {
@@ -123,11 +123,11 @@ describe("faction_aura (static)", () => {
     assert.deepEqual(board(player(engine, P1)), ["wildheart_druid 3/3", "moss_beetle 2/3"]);
   });
 
-  it("a lord may lift one stat only, and lifts its own faction only (Foundry Overseer, Pyre Chanter)", () => {
+  it("a lord lifts its own faction only, by its own amounts (Foundry Overseer +1/+1, Pyre Chanter +1/+0)", () => {
     const { engine } = createScenario({
       p1: { battlefield: ["foundry_overseer", "bulwark_engine", "pyre_chanter", "ember_imp", "moss_beetle"] },
     });
-    assert.deepEqual(board(player(engine, P1)), ["foundry_overseer 3/6", "bulwark_engine 0/9", "pyre_chanter 3/2", "ember_imp 3/1", "moss_beetle 1/2"]);
+    assert.deepEqual(board(player(engine, P1)), ["foundry_overseer 4/5", "bulwark_engine 1/8", "pyre_chanter 2/2", "ember_imp 3/1", "moss_beetle 1/2"]);
   });
 
   it("a creature that only lived on the bonus health dies when the bonus goes", () => {

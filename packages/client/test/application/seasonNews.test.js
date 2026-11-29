@@ -1,6 +1,7 @@
 /**
  * The season's news: the bundled file reads, a malformed one is refused
- * whole, and each account here is due to see a season's news once.
+ * whole, and each account here is due to see a season's news once. Season
+ * 2's file, kept as a fixture, has the kinds of page the bundled one lacks.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,22 +17,33 @@ import { loadBundledContent } from "./fixtures.js";
 
 const content = await loadBundledContent();
 const raw = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../../../data/ui/season-news.json"), "utf8"));
+const seasonTwo = JSON.parse(readFileSync(resolve(import.meta.dirname, "../fixtures/season-2-news.json"), "utf8"));
 const RARITIES = Object.freeze(["common", "uncommon", "rare", "epic", "legendary"]);
 const known = Object.freeze({ catalog: content.catalog, factions: content.deckRules.factions, rarities: RARITIES });
-/** A copy of the bundled file to break. */
-const copy = () => structuredClone(raw);
+/** A copy of season 2's file to break. */
+const copy = () => structuredClone(seasonTwo);
 
 describe("buildSeasonNews", () => {
   it("reads the bundled season: its name, and its pages in order", () => {
     const built = buildSeasonNews(raw, known);
     assert.equal(built.ok, true, JSON.stringify(built));
-    assert.equal(built.value.id, "season-2");
-    assert.equal(built.value.name, "Rites & Ruin");
+    assert.equal(built.value.id, "season-3");
+    assert.equal(built.value.name, "Wheel of Fate");
+    assert.deepEqual(
+      built.value.pages.map((page) => page.kind),
+      [NewsPageKind.INTRO, NewsPageKind.WHEEL, NewsPageKind.FEATURES, NewsPageKind.CARDS, NewsPageKind.CHANGES, NewsPageKind.CHANGES],
+    );
+    assert.ok(Object.isFrozen(built.value.pages[2]));
+    assert.deepEqual(built.value.pages[1], { kind: NewsPageKind.WHEEL, title: "The Chaos Wheel", text: raw.pages[1].text });
+  });
+
+  it("reads season 2's file, with the cycle and changes of cost and rarity", () => {
+    const built = buildSeasonNews(seasonTwo, known);
+    assert.equal(built.ok, true, JSON.stringify(built));
     assert.deepEqual(
       built.value.pages.map((page) => page.kind),
       [NewsPageKind.INTRO, NewsPageKind.FEATURES, NewsPageKind.CARDS, NewsPageKind.CYCLE, NewsPageKind.CHANGES],
     );
-    assert.ok(Object.isFrozen(built.value.pages[2]));
   });
 
   it("refuses the whole file over a card, faction, rarity or kind the game does not know", () => {
@@ -55,6 +67,36 @@ describe("buildSeasonNews", () => {
       assert.ok(built.message.includes(problem), `${built.message} ⊅ ${problem}`);
     }
     assert.equal(buildSeasonNews(null, known).ok, false);
+    const wheel = structuredClone(raw);
+    wheel.pages[1].title = "";
+    assert.match(/** @type {any} */ (buildSeasonNews(wheel, known)).message, /pages\[1\]\.title must be text/, "a wheel page needs its title");
+  });
+
+  it("reads a change's stats, aura and damage, and refuses them malformed", () => {
+    const built = /** @type {any} */ (buildSeasonNews(raw, known)).value;
+    const changes = built.pages.filter((page) => page.kind === NewsPageKind.CHANGES).flatMap((page) => page.items);
+    assert.deepEqual(
+      changes.map((item) => [item.cardId, item.before, item.after]),
+      [
+        ["foundry_overseer", { aura: "+0/+2" }, { aura: "+1/+1" }],
+        ["rootbreak", { damage: 4 }, { damage: 3 }],
+        ["pyre_chanter", { stats: "2/2" }, { stats: "1/2" }],
+        ["dawnlight", { damage: 2 }, { damage: 3 }],
+      ],
+    );
+    const at = raw.pages.findIndex((page) => page.kind === "changes");
+    const cases = [
+      ["stats", "two/two", 'must look like "2/2"'],
+      ["aura", "+1", 'must look like "+0/+2"'],
+      ["damage", -1, "must be a whole number"],
+    ];
+    for (const [key, value, problem] of cases) {
+      const file = structuredClone(raw);
+      file.pages[at].items[0].after = { [key]: value };
+      const refused = /** @type {any} */ (buildSeasonNews(file, known));
+      assert.equal(refused.ok, false);
+      assert.ok(refused.message.includes(`pages[${at}].items[0].after.${key} ${problem}`), refused.message);
+    }
   });
 });
 
@@ -76,7 +118,7 @@ describe("SeasonNewsService", () => {
   it("is due again for the next season, and never without news", () => {
     const store = new InMemoryStore();
     new SeasonNewsService({ news, preferences: stored(store) }).markSeen("alice");
-    assert.equal(new SeasonNewsService({ news: { ...news, id: "season-3" }, preferences: stored(store) }).isDue("alice"), true);
+    assert.equal(new SeasonNewsService({ news: { ...news, id: "season-4" }, preferences: stored(store) }).isDue("alice"), true);
     const none = new SeasonNewsService({ news: null, preferences: stored(store) });
     assert.equal(none.isDue("carol"), false);
     none.markSeen("carol");

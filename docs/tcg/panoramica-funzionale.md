@@ -337,6 +337,7 @@ Anche se il server venisse compromesso, un attaccante non potrebbe spostare i fo
 | Ingressi ranked | [22 — Ingressi ranked](22-ingressi-ranked.md) |
 | Spettatori | [10 — Spettatori](10-spettatori.md) |
 | Chat al tavolo | [28 — Chat](28-chat.md) |
+| La ruota del Chaos (Season 3) | [30 — La ruota del Chaos](30-ruota-del-chaos.md) |
 | Entrare con Google (wallet custodito) | [29 — Google](29-google.md) |
 | Mosse firmate | [12 — Mosse firmate](12-mosse-firmate.md) |
 | Scambi | [13 — Scambi](13-scambi.md) |
