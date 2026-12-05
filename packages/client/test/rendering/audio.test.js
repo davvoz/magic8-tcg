@@ -23,6 +23,7 @@ import { MusicDirector } from "../../src/rendering/audio/MusicDirector.js";
 import { soundOnline, soundSales, soundShop } from "../../src/rendering/audio/serviceSounds.js";
 import { CardNode } from "../../src/rendering/board/CardNode.js";
 import { CoinFlip } from "../../src/rendering/board/CoinFlip.js";
+import { WheelSpin } from "../../src/rendering/board/WheelSpin.js";
 import { GameOverMood, GameOverSequence } from "../../src/rendering/board/GameOverSequence.js";
 import { MatchPresenter } from "../../src/rendering/board/MatchPresenter.js";
 import { MatchSoundscape } from "../../src/rendering/board/MatchSoundscape.js";
@@ -234,6 +235,28 @@ describe("MatchSoundscape on the board", () => {
     soundscape.follow({ presenter, toss: null, ending: null });
     assert.deepEqual(cues(sound), [SoundCue.COIN_TOSS, SoundCue.COIN_LAND, SoundCue.TOSS_VERDICT]);
     assert.equal(sound.played[0].options.durationMs, flip.flightMs);
+  });
+
+  it("clicks the wheel for every sector going by under the pointer, then hears its verdict once", () => {
+    const sound = recorder();
+    const soundscape = new MatchSoundscape({ sound, animation, viewerId: P1 });
+    const presenter = new MatchPresenter(animation);
+    const wheel = { totalWeight: 4, slices: [{ id: "calm", name: "Calm", text: "", weight: 2, rule: null }, { id: "titans", name: "Titans", text: "", weight: 1, rule: {} }, { id: "plenty", name: "Plenty", text: "", weight: 1, rule: {} }] };
+    const spin = new WheelSpin({ wheel: /** @type {any} */ (wheel), sliceId: "titans", animation });
+    let passed = 0;
+    let at = spin.sectorUnderPointer;
+    while (!spin.isDone) {
+      soundscape.follow({ presenter, toss: null, wheel: spin, ending: null });
+      spin.update(5);
+      passed += spin.sectorUnderPointer === at ? 0 : 1;
+      at = spin.sectorUnderPointer;
+    }
+    soundscape.follow({ presenter, toss: null, wheel: null, ending: null });
+    const heard = cues(sound);
+    assert.equal(heard.filter((cue) => cue === SoundCue.WHEEL_TICK).length, passed, "a click for every sector that went by");
+    assert.ok(passed > 10, "the wheel turned several times round");
+    assert.deepEqual(heard.filter((cue) => cue !== SoundCue.WHEEL_TICK), [SoundCue.TOSS_VERDICT], "the verdict, once");
+    assert.equal(heard.at(-1), SoundCue.TOSS_VERDICT, "after the last click");
   });
 
   it("hears a crystal break before the outcome, and only the outcome for a match conceded", () => {

@@ -7,6 +7,7 @@
  */
 import { SearchAi } from "@magic8/engine/domain/ai/search/SearchAi.js";
 import { buildAiDecks } from "@magic8/engine/domain/content/AiDecks.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
 import { createCoreEffectRegistry } from "@magic8/engine/domain/effects/registerCoreEffects.js";
 import { ENGINE_VERSION } from "@magic8/engine/version.js";
 import { AuditTrail } from "./kernel/audit/AuditTrail.js";
@@ -162,10 +163,12 @@ export async function createServerApp(deps) {
   const marketplace = new MarketplaceService({ catalog: market.value, economy, repository: marketRepository, epochs, receiverFor, audit, clock, random, unitOfWork, policy, describeFulfilment: (order) => fulfilment.describe(order), commitmentAnchored, gate: maintenance });
   await marketplace.syncProducts();
   const gameRepository = new PgGameRepository(database);
+  // The Chaos Wheel new games spin before they begin (docs/tcg/30-ruota-del-chaos.md).
+  const wheel = chaosWheelOf(content.chaosWheel);
   const gameEffects = createCoreEffectRegistry();
   // A seat the server plays (a daily challenge's character) is the search AI at the profile's level and style.
   const createAi = (profile, gameContent) => new SearchAi({ rules: gameContent.gameRules, catalog: gameContent.catalog, effects: gameEffects, level: profile.level, style: profile.style, salt: profile.salt });
-  const games = new GameService({ repository: gameRepository, currentContent: () => catalog.current(), contentVersion: (hash) => catalog.version(hash), effects: gameEffects, secrets, notifier: hub, clock, random, unitOfWork, audit, logger, network: defaultNetwork, results: outbox, timePolicy, ackSigner, gameProtocol: config.gameProtocol, signatures: moveSignatures(wallets.get(defaultNetwork), verifyMoveSignature), createAi, timePolicies: { [GameMode.DAILY]: DAILY_TIME_POLICY } });
+  const games = new GameService({ repository: gameRepository, currentContent: () => catalog.current(), contentVersion: (hash) => catalog.version(hash), effects: gameEffects, secrets, notifier: hub, clock, random, unitOfWork, audit, logger, network: defaultNetwork, results: outbox, timePolicy, ackSigner, gameProtocol: config.gameProtocol, signatures: moveSignatures(wallets.get(defaultNetwork), verifyMoveSignature), createAi, timePolicies: { [GameMode.DAILY]: DAILY_TIME_POLICY }, wheel });
   const trading = new TradeService({ repository: new PgTradeRepository(database), inventory, findUser: (network, account) => users.findByAccount(network, account), isKnownCard: (id) => currentContent().catalog.has(id), outbox, notifier: hub, notifications, audit, clock, random, unitOfWork, logger, network: defaultNetwork });
   // Sales between players: paid straight to the seller, watched with the shop's payment providers.
   const salesRepository = new PgSalesRepository(database);
@@ -178,7 +181,7 @@ export async function createServerApp(deps) {
   // The seasons live in the database (the data file's are the first calendar); operators change them from the admin page.
   const { seasons, pools } = await buildSeasons({ initial: rankedSettings.value, database, publish, listen, audit, clock, unitOfWork, logger });
   // Practice games against the AI, played in the browser: counted toward ranked play once the server has played them again.
-  const practice = new PracticeService({ repository: new PgPracticeRepository(database), currentContent, effects: createCoreEffectRegistry(), clock, logger });
+  const practice = new PracticeService({ repository: new PgPracticeRepository(database), currentContent, effects: createCoreEffectRegistry(), clock, logger, wheel });
   const ranking = new RankingService({ repository: new PgRankingRepository(database), settings: seasons.settings, games, practice, clock, unitOfWork, logger, notifications });
   games.onGameFinished((summary) => ranking.record(summary).then(() => undefined));
   // Ranked entries: bought in the shop (paid to the bank, so they feed the jackpot), taken by each ranked game of a season with an entry fee.
@@ -404,6 +407,22 @@ async function readWalletBalance(wallet, account, asset, precision) {
   const balances = await wallet?.balancesOf?.(account);
   const amount = balances?.ok ? balances.value.find((balance) => balance.asset === asset)?.amount : undefined;
   return amount === undefined ? null : parseAmount(amount, precision);
+}
+
+/**
+ * The Chaos Wheel from its data; content without one spins no wheel (every game by the plain rules).
+ * @param {unknown} raw
+ * @returns {ChaosWheel}
+ */
+function chaosWheelOf(raw) {
+  if (raw === null || raw === undefined) {
+    return ChaosWheel.STILL;
+  }
+  const wheel = ChaosWheel.fromPlain(raw);
+  if (!wheel.ok) {
+    throw new Error(`the chaos wheel is invalid: ${wheel.error.message}`);
+  }
+  return wheel.value;
 }
 
 /**

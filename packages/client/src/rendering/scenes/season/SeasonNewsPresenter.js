@@ -6,6 +6,7 @@
  * marked seen by the signed-in account once closed, however it was.
  * Home opens it when due, and again from its season card's What's new.
  */
+import { wheelSectors } from "../../board/WheelSpin.js";
 import { buildSeasonNewsDialog } from "./SeasonNewsDialog.js";
 
 /**
@@ -106,7 +107,14 @@ export class SeasonNewsPresenter {
       onClose: () => this.#close(),
       startPage: page,
       settled,
+      wheel: this.#wheelSectors(),
     });
+  }
+
+  /** The Chaos Wheel's sectors, for the news to draw it; none when the game has no wheel. */
+  #wheelSectors() {
+    const wheel = this.#app.matchSetup?.wheel;
+    return wheel === undefined ? [] : wheelSectors(wheel);
   }
 
   /** The account signed in, by name. */

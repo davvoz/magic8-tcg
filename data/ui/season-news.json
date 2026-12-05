@@ -1,61 +1,118 @@
 {
   "schemaVersion": 1,
-  "id": "season-2",
-  "eyebrow": "Season 2",
-  "name": "Rites & Ruin",
-  "accent": "shadow",
+  "id": "season-3",
+  "eyebrow": "Season 3",
+  "name": "Wheel of Fate",
+  "accent": "arcane",
   "pages": [
     {
       "kind": "intro",
-      "text": "Old pacts break. New ones are sealed in blood, root and flame. Thirteen new cards, three new ways to play, and a wheel of counters that turns every faction against another.",
-      "cardIds": ["wildheart_druid", "wake_the_dead", "smother"]
+      "text": "Before every match a wheel turns. Twelve new cards, an answer Iron waited two seasons for, the last lord, and a rule of chaos that can change everything, or nothing at all.",
+      "cardIds": [
+        "steam_juggernaut",
+        "the_fateweaver",
+        "conclave_archon"
+      ]
+    },
+    {
+      "kind": "wheel",
+      "title": "The Chaos Wheel",
+      "text": "Before the first turn the wheel stops on one rule for the whole match, the same for both players: cheaper creatures, cheaper spells, more life, a bigger hand. Two times in five it rests on Calm: a normal match. It spins in casual, ranked and practice games; the challenges keep their own rules."
     },
     {
       "kind": "features",
-      "title": "New ways to play",
+      "title": "New tools for every deck",
       "items": [
-        { "name": "Lords", "text": "While a lord stands, every creature of its faction you control is stronger, the lord included. Bring it down and the whole army shrinks.", "cardId": "wildheart_druid" },
-        { "name": "Faction sweeps", "text": "Spells that strike every creature of one faction at once, on both sides of the table. Know what your opponent plays.", "cardId": "rustbane_rite" },
-        { "name": "Back from the grave", "text": "Wake the Dead returns the last two creatures that fell to your graveyard. They rise without their entry abilities.", "cardId": "wake_the_dead" }
+        {
+          "name": "Iron strikes back",
+          "text": "Arc Cannon is Iron's first spell that hits a single creature, and the Steam Juggernaut tramples through the walls Iron used to hide behind.",
+          "cardId": "arc_cannon"
+        },
+        {
+          "name": "The last lord",
+          "text": "Conclave Archon gives every Arcane creature you control +1/+1, itself included. Arcane joins Verdant, Iron and Ember with a lord of its own.",
+          "cardId": "conclave_archon"
+        },
+        {
+          "name": "Wanderers",
+          "text": "Six new neutral cards fit any deck: from a one-mana bandit to The Fateweaver, who draws two cards and heals you as she enters.",
+          "cardId": "the_fateweaver"
+        }
       ]
     },
     {
       "kind": "cards",
-      "title": "13 new cards",
+      "title": "12 new cards",
       "text": "In every booster from today.",
       "cardIds": [
-        "wildheart_druid",
-        "foundry_overseer",
-        "pyre_chanter",
-        "wake_the_dead",
-        "rustbane_rite",
-        "rootbane_rite",
-        "cinderbane_rite",
-        "runebane_rite",
-        "forest_blaze",
-        "rootbreak",
-        "cold_iron",
-        "dawnlight",
-        "smother"
-      ]
-    },
-    {
-      "kind": "cycle",
-      "title": "The counter wheel",
-      "text": "Every faction now holds an answer to another. Fire burns the grove, roots crack iron, cold iron silences spells, light banishes the dead, and darkness smothers the flame.",
-      "steps": [
-        { "faction": "ember", "cardId": "forest_blaze" },
-        { "faction": "verdant", "cardId": "rootbreak" },
-        { "faction": "iron", "cardId": "cold_iron" },
-        { "faction": "arcane", "cardId": "dawnlight" },
-        { "faction": "shadow", "cardId": "smother" }
+        "the_fateweaver",
+        "steam_juggernaut",
+        "conclave_archon",
+        "thorncrown_stag",
+        "bounty_hunter",
+        "arc_cannon",
+        "blazeheart_berserker",
+        "gravecaller_hag",
+        "mercenary_captain",
+        "hedge_alchemist",
+        "shieldbearer",
+        "road_bandit"
       ]
     },
     {
       "kind": "changes",
-      "title": "Balance changes",
+      "title": "Iron rises",
       "items": [
-        { "cardId": "thunderhoof_mammoth", "tag": "nerf", "text": "Too much trample, too soon. Now a late-game legend.", "before": { "cost": 6, "rarity": "rare" }, "after": { "cost": 8, "rarity": "legendary" } }
+        {
+          "cardId": "foundry_overseer",
+          "tag": "buff",
+          "text": "Iron's lord now hits back: its aura gives attack as well as health.",
+          "before": {
+            "aura": "+0/+2"
+          },
+          "after": {
+            "aura": "+1/+1"
+          }
+        },
+        {
+          "cardId": "rootbreak",
+          "tag": "nerf",
+          "text": "Still cracks every Iron creature, but no longer wipes the board.",
+          "before": {
+            "damage": 4
+          },
+          "after": {
+            "damage": 3
+          }
+        }
+      ]
+    },
+    {
+      "kind": "changes",
+      "title": "Flame dims, light rises",
+      "items": [
+        {
+          "cardId": "pyre_chanter",
+          "tag": "nerf",
+          "text": "The Ember lord is easier to bring down.",
+          "before": {
+            "stats": "2/2"
+          },
+          "after": {
+            "stats": "1/2"
+          }
+        },
+        {
+          "cardId": "dawnlight",
+          "tag": "buff",
+          "text": "The sunrise now burns the dead for good.",
+          "before": {
+            "damage": 2
+          },
+          "after": {
+            "damage": 3
+          }
+        }
       ]
     }
   ]

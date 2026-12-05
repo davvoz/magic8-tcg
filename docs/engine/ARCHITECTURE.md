@@ -1316,3 +1316,67 @@ BasicAi measured the first try very differently: Ember at 60–65%, Arcane at 41
 - **What the player feels:** `challenge-balance.js` measured the Normal track with a beginner (`basic`) holding each starter, 60 games per opponent, old roster against new. A character now wins 40% against the beginner, up from 47%. A boss wins about as often as before (32%, was 31%). A day takes 8.1 games on average, up from 7.5. The characters that got harder are those with a lord: Kael went from 75% to 50%, Brunn from 47% to 25%, Varek from 43% to 32%. Morwen went the other way, from 37% to 52%.
 
 **Tests:** `engine/test/content/aiDecks.test.js` checks that the ten bundled decks are legal and apart from the preconstructed decks, and that a list with an illegal deck, a taken or repeated id, or a malformed file is refused. `deckServices.test.js` checks that the practice AI plays its own decks and that the player never gets them. `daily.test.js` validates the bundled roster with the AI decks and checks that a character plays the AI deck it names.
+
+### Season 3 — the Chaos Wheel, twelve cards, Iron's answer (2026-11-29)
+
+**Request:** a season mechanic and new cards, at least one per faction and a few neutral ones, with Iron (weak lately) brought back, Ember nerfed "not too much", and the AI adapted. The mechanic: a wheel that, before the match, lands on one of the bonuses and maluses the challenge bosses bring, always active, with a large slice of normal matches.
+
+**The Chaos Wheel** (docs/tcg/30): `domain/conditions/ChaosWheel.js` reads `data/rules/chaos-wheel.json` (slices with an id, a name, a line of text, a weight and an optional rule; the modes it spins in) and draws a slice (`spin(random)` maps `random.nextInt(totalWeight)` onto the slices in order). A slice's rule is a match condition without its players: `conditionsOf(slice, playerIds)` makes it hold for every player of the game. The engine itself is unchanged: a slice's rule reaches it as the game's conditions, the way a boss's does. `GameService.stageGame` spins when the game brings no conditions of its own and its mode is one of the wheel's, so a boss fight keeps its own rule and auto games (`playAutoGame`) never spin. The bundled wheel names casual, ranked and practice: the daily challenges (characters and bosses) do not spin. The slice is stored in `games.wheel` (migration 027) and sent in the game's views. In the browser, `MatchSetupService.createMatch({ wheelSeed })` spins for practice games and puts the slice in the transcript, and `PracticeService` replays a game by the slice it names.
+
+**Cards** (118 in all; none in a precon deck). All are made of existing effects and keywords, so neither the effects nor the AI's valuation changed:
+
+| Card | Faction | Cost | Rarity | Text |
+|---|---|---|---|---|
+| Arc Cannon | iron | 3 | uncommon | Deal 3 damage to an enemy creature. Iron's first targeted damage. |
+| Steam Juggernaut | iron | 6 | epic | 5/7 trample |
+| Blazeheart Berserker | ember | 4 | uncommon | 4/2 haste, trample |
+| Thorncrown Stag | verdant | 5 | rare | 4/5 trample, vigilance |
+| Conclave Archon | arcane | 4 | rare | 3/2. Your Arcane creatures, this one included, get +1/+1. |
+| Gravecaller Hag | shadow | 4 | uncommon | 2/3. When it enters, return the top creature of your graveyard to the battlefield. |
+| Road Bandit | neutral | 1 | common | 2/1 |
+| Shieldbearer | neutral | 2 | common | 1/3 vigilance |
+| Hedge Alchemist | neutral | 3 | common | 2/2. When it enters, restore 3 health to a friendly creature or to you. |
+| Mercenary Captain | neutral | 4 | uncommon | 4/3 haste |
+| Bounty Hunter | neutral | 5 | rare | 3/4. When it enters, deal 3 damage to an enemy creature. |
+| The Fateweaver | neutral | 6 | legendary | 4/6. When it enters, draw two cards and restore 4 health to you. |
+
+**Balance changes:** Foundry Overseer's aura +0/+2 → **+1/+1**; Rootbreak 4 → **3** damage (Elda's Rootbreak had beaten the Iron decks 83–93% in the Season 2 calibration, and Cold Iron, Iron's own sweep, deals 3); Pyre Chanter 2/2 → **1/2**; Dawnlight 2 → **3** damage (Shadow was the strongest faction).
+
+**Why Iron was weak:** it had no removal at all (Cold Iron hits only Arcane creatures), its bodies are walls that do not close games, and Rootbreak cleared its board. BasicAi's round robin of the AI's decks before the season put all three Iron decks under 50%: Overseer's Foundry 43.5%, Legion of the Forge 47.2%, Bastion Reforged 39.8%.
+
+**The AI's decks:** every character got its faction's new cards: Brunn and Varek Arc Cannon ×2 and a Juggernaut, Thessaly Arc Cannon and an Archon, Ilyra two Archons and The Fateweaver, Kael and Sira Berserkers, Elda two Stags, Rook Mercenary Captains, a Berserker and a Stag in place of its Pyre Chanters, Morwen a Hag and a Bounty Hunter. Notary, still the strongest deck, keeps its Season 2 list. `simulate.js` gained `--ai-spec=search:5`, so the round robin itself can be played by the AI the challenges use (10 games a pairing, 900 games, ±7 points):
+
+| Deck | first try | final |
+|---|---|---|
+| Brunn · Overseer's Foundry | 55.6% | 56.7% |
+| Elda · Wildheart Grove | 44.4% | 45.6% |
+| Ilyra · Dawnlight Conclave | 56.7% | 51.7% |
+| Kael · Pyre Vanguard | 41.7% | 46.7% |
+| Morwen · Restless Harvest | 56.1% | 57.2% |
+| Notary · Bane Pact | 61.1% (with a Hag) | 51.7% |
+| Rook · Hunt Unleashed | 35.0% | 44.4% |
+| Sira · Wildfire Chorus | 50.0% | 50.6% |
+| Thessaly · Bastion Reforged | 51.1% | 46.7% |
+| Varek · Legion of the Forge | 48.3% | 48.9% |
+
+`challenge-balance.js` (Normal track, a beginner with each starter, 6 games per opponent, deck and seat): a character wins 43% against the beginner (Season 2: 40%), a boss 29% (32%), and a day takes 8.2 games (8.1). The tool plays the characters without the wheel.
+
+**The wheel's slices:** `simulate.js --wheel=each` plays the round robin once per slice, every game by it, and prints each deck's win rate and the largest swing from Calm. With BasicAi at 12 games a pairing, a swing up to about 12 points is noise. In the first try, *Frenzy* (haste for all) swung 31 points (Kael from 45% to 76%, games of 9.8 turns instead of 16.6) and *Scorched Earth* 19 points, both towards Ember. Both are out, and Forbidden Library (15) went from weight 6 to 4. With the final decks and wheel:
+
+| Slice | Weight | 1st seat | Turns | Swing |
+|---|---|---|---|---|
+| calm | 40 | 71.1% | 16.3 | — |
+| bloodlust | 7 | 70.1% | 14.7 | 9.3% |
+| fortress | 6 | 74.5% | 15.5 | 8.3% |
+| ancient_forest | 6 | 68.4% | 14.1 | 14.4% |
+| arcane_surge | 8 | 70.2% | 16.1 | 7.4% |
+| forbidden_library | 4 | 78.6% | 16.0 | 12.5% |
+| plenty | 7 | 75.5% | 16.1 | 6.5% |
+| spring_of_life | 7 | 66.5% | 18.4 | 13.0% |
+| titans_duel | 5 | 65.8% | 19.6 | 12.0% |
+| curse_of_the_grave | 5 | 69.8% | 16.2 | 11.1% |
+| stampede | 5 | 72.8% | 15.0 | 12.0% |
+
+**Open:** the first seat wins 68–71% of the AI's games, with BasicAi and SearchAi alike, wheel or not. That is the game's, not the wheel's, and worth checking on real games.
+
+**Tests:** `chaosWheel.test.js` in the engine, the server (`test/gameplay/`) and the client (`test/rendering/`); `seasonThreeCards.test.js` (Gravecaller Hag with and without a creature in the graveyard, Arc Cannon's targets, The Fateweaver's two entry abilities); `seasonTwoEffects.test.js` follows the new Dawnlight and lord numbers. The season news reads Season 3's file; Season 2's is kept as a test fixture (`client/test/fixtures/season-2-news.json`) for the cycle and the changes of cost and rarity.

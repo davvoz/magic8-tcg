@@ -801,6 +801,7 @@ export class GameActor {
     return Object.freeze({
       gameId: this.id,
       mode: this.#game.mode,
+      wheel: this.#game.wheel ?? null,
       status: this.#status,
       players: this.#seats(),
       version: this.#engine?.version ?? 0,
@@ -942,6 +943,7 @@ export class GameActor {
     return Object.freeze({
       gameId: this.id,
       mode: this.#game.mode,
+      wheel: this.#game.wheel ?? null,
       seat,
       status: this.#status,
       opponent: Object.freeze({ account: opponent?.account ?? null }),

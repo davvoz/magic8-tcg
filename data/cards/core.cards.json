@@ -1917,12 +1917,12 @@
           "trigger": "on_cast",
           "effect": "damage_faction",
           "params": {
-            "amount": 4,
+            "amount": 3,
             "faction": "iron"
           }
         }
       ],
-      "text": "Deal 4 damage to every Iron creature."
+      "text": "Deal 3 damage to every Iron creature."
     },
     {
       "id": "cold_iron",
@@ -1953,12 +1953,12 @@
           "trigger": "on_cast",
           "effect": "damage_faction",
           "params": {
-            "amount": 2,
+            "amount": 3,
             "faction": "shadow"
           }
         }
       ],
-      "text": "Deal 2 damage to every Shadow creature."
+      "text": "Deal 3 damage to every Shadow creature."
     },
     {
       "id": "smother",
@@ -1992,12 +1992,12 @@
           "effect": "faction_aura",
           "params": {
             "faction": "iron",
-            "attack": 0,
-            "health": 2
+            "attack": 1,
+            "health": 1
           }
         }
       ],
-      "text": "Your Iron creatures, this one included, get +0/+2."
+      "text": "Your Iron creatures, this one included, get +1/+1."
     },
     {
       "id": "pyre_chanter",
@@ -2005,7 +2005,7 @@
       "type": "creature",
       "faction": "ember",
       "cost": 3,
-      "attack": 2,
+      "attack": 1,
       "health": 2,
       "abilities": [
         {
@@ -2019,6 +2019,224 @@
         }
       ],
       "text": "Your Ember creatures, this one included, get +1/+0."
+    },
+    {
+      "id": "arc_cannon",
+      "name": "Arc Cannon",
+      "type": "spell",
+      "faction": "iron",
+      "cost": 3,
+      "abilities": [
+        {
+          "trigger": "on_cast",
+          "effect": "deal_damage",
+          "params": {
+            "amount": 3
+          },
+          "target": {
+            "kind": "creature",
+            "owner": "enemy",
+            "count": 1
+          }
+        }
+      ],
+      "text": "Deal 3 damage to an enemy creature."
+    },
+    {
+      "id": "steam_juggernaut",
+      "name": "Steam Juggernaut",
+      "type": "creature",
+      "faction": "iron",
+      "cost": 6,
+      "attack": 5,
+      "health": 7,
+      "keywords": [
+        "trample"
+      ],
+      "text": "Trample. It does not stop. It was never built to."
+    },
+    {
+      "id": "blazeheart_berserker",
+      "name": "Blazeheart Berserker",
+      "type": "creature",
+      "faction": "ember",
+      "cost": 4,
+      "attack": 4,
+      "health": 2,
+      "keywords": [
+        "haste",
+        "trample"
+      ],
+      "text": "Haste. Trample. First through the gate, last to feel the burns."
+    },
+    {
+      "id": "thorncrown_stag",
+      "name": "Thorncrown Stag",
+      "type": "creature",
+      "faction": "verdant",
+      "cost": 5,
+      "attack": 4,
+      "health": 5,
+      "keywords": [
+        "trample",
+        "vigilance"
+      ],
+      "text": "Trample. Vigilance. The forest's crown walks on four legs."
+    },
+    {
+      "id": "conclave_archon",
+      "name": "Conclave Archon",
+      "type": "creature",
+      "faction": "arcane",
+      "cost": 4,
+      "attack": 3,
+      "health": 2,
+      "abilities": [
+        {
+          "trigger": "static",
+          "effect": "faction_aura",
+          "params": {
+            "faction": "arcane",
+            "attack": 1,
+            "health": 1
+          }
+        }
+      ],
+      "text": "Your Arcane creatures, this one included, get +1/+1."
+    },
+    {
+      "id": "gravecaller_hag",
+      "name": "Gravecaller Hag",
+      "type": "creature",
+      "faction": "shadow",
+      "cost": 4,
+      "attack": 2,
+      "health": 3,
+      "abilities": [
+        {
+          "trigger": "on_play",
+          "effect": "reanimate",
+          "params": {
+            "amount": 1
+          }
+        }
+      ],
+      "text": "When it enters, return the top creature of your graveyard to the battlefield."
+    },
+    {
+      "id": "road_bandit",
+      "name": "Road Bandit",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 1,
+      "attack": 2,
+      "health": 1,
+      "text": "Your purse or your life. Both, if he is quick."
+    },
+    {
+      "id": "shieldbearer",
+      "name": "Shieldbearer",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 2,
+      "attack": 1,
+      "health": 3,
+      "keywords": [
+        "vigilance"
+      ],
+      "text": "Vigilance. The shield is older than the man."
+    },
+    {
+      "id": "hedge_alchemist",
+      "name": "Hedge Alchemist",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 3,
+      "attack": 2,
+      "health": 2,
+      "abilities": [
+        {
+          "trigger": "on_play",
+          "effect": "heal",
+          "params": {
+            "amount": 3
+          },
+          "target": {
+            "kind": "creature_or_player",
+            "owner": "ally",
+            "count": 1
+          }
+        }
+      ],
+      "text": "When it enters, restore 3 health to a friendly creature or to you."
+    },
+    {
+      "id": "mercenary_captain",
+      "name": "Mercenary Captain",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 4,
+      "attack": 4,
+      "health": 3,
+      "keywords": [
+        "haste"
+      ],
+      "text": "Haste. Paid in advance, fights at once."
+    },
+    {
+      "id": "bounty_hunter",
+      "name": "Bounty Hunter",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 5,
+      "attack": 3,
+      "health": 4,
+      "abilities": [
+        {
+          "trigger": "on_play",
+          "effect": "deal_damage",
+          "params": {
+            "amount": 3
+          },
+          "target": {
+            "kind": "creature",
+            "owner": "enemy",
+            "count": 1
+          }
+        }
+      ],
+      "text": "When it enters, deal 3 damage to an enemy creature."
+    },
+    {
+      "id": "the_fateweaver",
+      "name": "The Fateweaver",
+      "type": "creature",
+      "faction": "neutral",
+      "cost": 6,
+      "attack": 4,
+      "health": 6,
+      "abilities": [
+        {
+          "trigger": "on_play",
+          "effect": "draw_card",
+          "params": {
+            "amount": 2
+          }
+        },
+        {
+          "trigger": "on_play",
+          "effect": "heal",
+          "params": {
+            "amount": 4
+          },
+          "target": {
+            "kind": "player",
+            "owner": "ally",
+            "count": 1
+          }
+        }
+      ],
+      "text": "When it enters, draw two cards and restore 4 health to you."
     }
   ]
 }

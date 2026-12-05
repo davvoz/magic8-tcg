@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "modes": ["casual", "ranked", "practice"],
+  "slices": [
+    { "id": "calm", "name": "Calm", "text": "The wheel rests. A normal match.", "weight": 40 },
+    { "id": "bloodlust", "name": "Bloodlust", "text": "All creatures enter the battlefield with +1/+0.", "weight": 7, "rule": { "kind": "enter_stats", "attack": 1, "health": 0 } },
+    { "id": "fortress", "name": "Fortress", "text": "All creatures enter the battlefield with +0/+2.", "weight": 6, "rule": { "kind": "enter_stats", "attack": 0, "health": 2 } },
+    { "id": "ancient_forest", "name": "Ancient Forest", "text": "Creatures cost 1 less for everyone.", "weight": 6, "rule": { "kind": "cost", "filter": { "type": "creature" }, "amount": -1 } },
+    { "id": "arcane_surge", "name": "Arcane Surge", "text": "Spells cost 1 less for everyone.", "weight": 8, "rule": { "kind": "cost", "filter": { "type": "spell" }, "amount": -1 } },
+    { "id": "forbidden_library", "name": "Forbidden Library", "text": "Everyone draws an extra card at the start of each turn.", "weight": 4, "rule": { "kind": "extra_draw", "amount": 1 } },
+    { "id": "plenty", "name": "Plenty", "text": "Everyone starts with 2 more cards in hand.", "weight": 7, "rule": { "kind": "starting_hand", "amount": 2 } },
+    { "id": "spring_of_life", "name": "Spring of Life", "text": "At the start of each turn, the player whose turn it is gains 1 life.", "weight": 7, "rule": { "kind": "turn_start", "effect": "gain_life", "amount": 1 } },
+    { "id": "titans_duel", "name": "Titans' Duel", "text": "Everyone starts with 10 more life.", "weight": 5, "rule": { "kind": "starting_life", "amount": 10 } },
+    { "id": "curse_of_the_grave", "name": "Curse of the Grave", "text": "Spells cost 1 more for everyone.", "weight": 5, "rule": { "kind": "cost", "filter": { "type": "spell" }, "amount": 1 } },
+    { "id": "stampede", "name": "Stampede", "text": "All creatures enter the battlefield with Trample.", "weight": 5, "rule": { "kind": "keyword", "keyword": "trample" } }
+  ]
+}

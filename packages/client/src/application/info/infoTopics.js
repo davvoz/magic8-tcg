@@ -217,6 +217,11 @@ function modes() {
     heading("Ranked"),
     bullet("Online, for the season: it changes your rating and your place on the leaderboard, and the best players share the season's jackpot. Each game uses a ranked ticket (see \"Ranked games\")."),
 
+    heading("The Chaos Wheel"),
+    bullet("Before the first turn of a practice, casual or ranked game, a wheel spins and stops on one rule for the whole game: cheaper creatures or spells, more life, a bigger hand, and more."),
+    bullet("The rule is the same for both players. Two times in five the wheel rests on Calm, and the game is played by the usual rules."),
+    bullet("During the game, the \"Rules\" button next to the game log tells you the rule again."),
+
     heading("Starting a game online"),
     ...steps([
       "Sign in, and take your free starter deck in Decks.",
@@ -300,6 +305,7 @@ function challenges() {
 
     heading("The boss and its rule"),
     paragraph("The boss plays a stronger deck and brings a special rule to the table, for that game only: for example, spells costing 1 more for everyone. Its card on the Challenges screen tells you the rule and whom it affects; during the game, the \"Rules\" button next to the game log explains it again."),
+    bullet("The Chaos Wheel does not spin in the challenges: they are played by their own rules."),
 
     heading("Your prize"),
     bullet("When you beat the boss, the pack opens by itself and shows you each card with its serial number. \"See the cards you won\" shows them again."),

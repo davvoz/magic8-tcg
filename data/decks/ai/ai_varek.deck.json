@@ -14,7 +14,7 @@
     },
     {
       "cardId": "steel_sentinel",
-      "count": 3
+      "count": 1
     },
     {
       "cardId": "bulwark_engine",
@@ -50,10 +50,18 @@
     },
     {
       "cardId": "repair_drones",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "cold_iron",
+      "count": 1
+    },
+    {
+      "cardId": "arc_cannon",
+      "count": 2
+    },
+    {
+      "cardId": "steam_juggernaut",
       "count": 1
     }
   ]

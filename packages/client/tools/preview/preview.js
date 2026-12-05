@@ -10,6 +10,7 @@
  *   /tools/preview/?scene=home&hidden=1      ...with the guide hidden
  *   /tools/preview/?scene=home&news=0        ...with the season's news open on that page (data/ui/season-news.json), settled
  *   /tools/preview/?scene=home&news=0&live=1 ...playing its entrance, as a player sees it
+ *   /tools/preview/?scene=home&news=0&newsFile=/test/fixtures/season-2-news.json   ...another season's news, to compare
  *   /tools/preview/?scene=play               Play, in the same world as Home
  *   /tools/preview/?scene=season             Season (the leaderboard, the jackpot, how ranked works), in the same world as Home
  *   /tools/preview/?scene=mydecks            the player's decks (the Decks section)
@@ -21,6 +22,8 @@
  *   /tools/preview/?scene=match&turns=6      a match after N auto-played turns (seeded)
  *   /tools/preview/?scene=match&deck=precon_shadow   playing that deck (default: the first playable one)
  *   /tools/preview/?scene=match&inspect=1    plus the inspect overlay on a hand card
+ *   /tools/preview/?scene=match&wheel=titans_duel             the match's opening: the coin toss, then the Chaos Wheel landing on that slice
+ *   /tools/preview/?scene=match&wheel=titans_duel&freeze=4000 ...held still that many ms after the board opens (for a screenshot)
  *   /tools/preview/?scene=match&help=0       with the match help off (it is on, as for a new player)
  *   /tools/preview/?scene=match&say=Kneel.   the opponent speaks, as a daily challenge's character does (a bubble by its seat)
  *   /tools/preview/?scene=match&chat=gl|ty   an online game's chat: the opponent says the first line, the player the second (bubbles by both seats)
@@ -36,6 +39,7 @@
  *   /tools/preview/?scene=play&press=play.online.play   Play, with the choice between casual and ranked open
  *   /tools/preview/?scene=daily&stage=1      the challenges screen over a day of the real roster (dailyWorld.js lists its options)
  *   ...&art=procedural                       every card and the table with procedural art, ignoring data/art/
+ *   ...&art=table                           the same, but the table (mat, card back, panel stone) painted
  *   ...&press=settings                       then presses a control of the screen by id (the shell's too: settings, profile, shell.nav.market)
  *
  * Illustrations are all loaded before the first frame, so a screenshot never
@@ -64,6 +68,7 @@ import { CommandType } from "@magic8/engine/domain/commands/CommandType.js";
 import { createCoreEffectRegistry } from "@magic8/engine/domain/effects/registerCoreEffects.js";
 import { GamePhase } from "@magic8/engine/domain/game/GamePhase.js";
 import { ok } from "@magic8/engine/shared/Result.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
 import { dailyServices } from "./dailyWorld.js";
 import { Milestone, OnboardingProgress } from "../../src/application/onboarding/OnboardingProgress.js";
 import { buildCardRarities } from "../../src/application/content/CardRarities.js";
@@ -112,6 +117,7 @@ const MANIFEST = Object.freeze({
   characterArt: "/data/art/characters.json",
   seasonNews: "/data/ui/season-news.json",
   rarities: "/data/economy/rarities.json",
+  chaosWheel: "/data/rules/chaos-wheel.json",
 });
 const SEED = 20260921;
 const MAX_STEPS_PER_TURN = 40;
@@ -119,15 +125,20 @@ const HUMAN = Object.freeze({ id: "player", name: "You" });
 const AI = Object.freeze({ id: "ai", name: "Opponent" });
 
 const logger = new ConsoleLogger();
+/** A frame, when the preview plays a screen on by hand. */
+const FRAME_MS = 16;
+/** The clock the presentation reads stops here (a frozen screenshot); never, by default. */
+let clockStop = Number.POSITIVE_INFINITY;
 
 /**
  * @param {import("../../src/application/content/ContentService.js").GameContent} content
  * @param {boolean} help whether the match help is on
+ * @param {ChaosWheel} [wheel] the Chaos Wheel the practice spins (none: it does not)
  * @returns {import("../../src/application/AppContext.js").AppContext}
  */
-function buildApp(content, help) {
+function buildApp(content, help, wheel = ChaosWheel.STILL) {
   const repository = new StoredDeckRepository({ store: new InMemoryStore(), logger });
-  const matchSetup = new MatchSetupService({ content, effects: createCoreEffectRegistry(), scheduler: immediateScheduler, logger });
+  const matchSetup = new MatchSetupService({ content, effects: createCoreEffectRegistry(), scheduler: immediateScheduler, logger, wheel });
   return Object.freeze({
     content,
     deckSelection: new DeckSelectionService({ content, repository, logger }),
@@ -180,7 +191,7 @@ function buildPresentation(theme) {
   const loop = new GameLoop({
     requestFrame: (callback) => window.requestAnimationFrame(callback),
     cancelFrame: (handle) => window.cancelAnimationFrame(handle),
-    now: () => performance.now(),
+    now: () => Math.min(performance.now(), clockStop),
   });
   const sceneManager = new SceneManager({ theme, viewport, logger, requestRender: () => loop.requestRender() });
   redraw = () => loop.requestRender();
@@ -397,16 +408,18 @@ async function show(sceneManager, app, request) {
  * The season's news, as the game reads it, and the cards' rarities its show colours by; nothing is remembered as seen.
  * @param {FetchContentSource} source
  * @param {import("../../src/application/AppContext.js").AppContext["content"]} content
+ * @param {string | null} newsFile another season's news to show instead of the game's (a path the dev server serves)
  */
-async function newsServices(source, content) {
-  const [rawNews, rawRarities] = await Promise.all([source.load("seasonNews"), source.load("rarities")]);
+async function newsServices(source, content, newsFile) {
+  const news = newsFile === null ? source.load("seasonNews") : fetch(newsFile).then(async (response) => ({ ok: /** @type {const} */ (true), value: await response.json() }));
+  const [rawNews, rawRarities] = await Promise.all([news, source.load("rarities")]);
   const rarities = rawRarities.ok ? buildCardRarities(rawRarities.value, content.catalog) : null;
   const known = { catalog: content.catalog, factions: content.deckRules.factions, rarities: rarities?.ok ? rarities.value.order : [] };
-  const news = rawNews.ok ? buildSeasonNews(rawNews.value, known) : null;
-  if (news !== null && !news.ok) {
-    logger.warn("season news unavailable", news.message);
+  const built = rawNews.ok ? buildSeasonNews(rawNews.value, known) : null;
+  if (built !== null && !built.ok) {
+    logger.warn("season news unavailable", built.message);
   }
-  return { seasonNews: new SeasonNewsService({ news: news?.ok ? news.value : null, preferences: { load: () => null, save: () => undefined } }), ...(rarities?.ok ? { rarities: rarities.value } : {}) };
+  return { seasonNews: new SeasonNewsService({ news: built?.ok ? built.value : null, preferences: { load: () => null, save: () => undefined } }), ...(rarities?.ok ? { rarities: rarities.value } : {}) };
 }
 
 /**
@@ -415,7 +428,11 @@ async function newsServices(source, content) {
  * @param {import("../../src/application/AppContext.js").AppContext} app
  * @param {{ turns: number, inspect: boolean, deckId: string | null, say: string | null, chat: string | null, share: boolean, over: boolean }} request
  */
-async function showMatch(sceneManager, app, { turns, inspect, deckId, say, chat, share, over }) {
+async function showMatch(sceneManager, app, { turns, inspect, deckId, say, chat, share, over, wheel, freeze }) {
+  if (wheel !== null) {
+    showOpening(sceneManager, app, { deckId, sliceId: wheel, freeze });
+    return;
+  }
   const session = await createMatch(app, { turns, deckId });
   // The game stands for an online one (a challenge's), so the character's line is heard at its table.
   Object.defineProperty(session, "gameId", { value: "preview" });
@@ -434,6 +451,37 @@ async function showMatch(sceneManager, app, { turns, inspect, deckId, say, chat,
   if (share || over) {
     endMatch(sceneManager, session, (board) => (share ? board.modal?.findById("gameOver.share")?.activate() : board.onCancel()));
   }
+}
+
+/**
+ * A match not begun yet, whose Chaos Wheel lands on `sliceId`: the board plays its opening (the toss, then the wheel),
+ * held still `freeze` ms after it opens when asked.
+ * @param {import("../../src/rendering/scenes/SceneManager.js").SceneManager} sceneManager
+ * @param {import("../../src/application/AppContext.js").AppContext} app
+ * @param {{ deckId: string | null, sliceId: string, freeze: number | null }} request
+ */
+function showOpening(sceneManager, app, { deckId, sliceId, freeze }) {
+  const options = app.deckSelection.listPlayableDecks();
+  const mine = options.find((option) => option.deck.id === deckId) ?? options[0];
+  const theirs = options.find((option) => option !== mine) ?? mine;
+  const seats = [
+    { ...HUMAN, deckList: mine.deck, controller: humanController },
+    { ...AI, deckList: theirs.deck, controller: new BasicAiController() },
+  ];
+  // The first wheel seed that lands on the slice asked for.
+  for (let wheelSeed = 1; wheelSeed < 10_000; wheelSeed += 1) {
+    const created = app.matchSetup.createMatch({ seats, seed: SEED, wheelSeed });
+    if (created.ok && created.value.wheelSlice === sliceId) {
+      clockStop = freeze === null ? clockStop : performance.now();
+      sceneManager.navigate(SceneId.MATCH, { session: created.value });
+      // Held still: the board is played on by hand, frame by frame, to that moment.
+      for (let at = 0; at < (freeze ?? 0); at += FRAME_MS) {
+        sceneManager.update(FRAME_MS);
+      }
+      return;
+    }
+  }
+  throw new Error(`the Chaos Wheel never lands on "${sliceId}"`);
 }
 
 /**
@@ -559,10 +607,11 @@ function coachTarget(sceneManager, coach) {
  * The app the screen asked for needs: a signed-in account still owed its starter, the online lobby's services, or neither.
  * @param {{ scene: string, help: boolean, online: OnlineRequest, daily: { opponents: string | null, stage: number | null } }} request
  * @param {import("../../src/application/content/ContentService.js").GameContent} content
+ * @param {ChaosWheel} wheel the Chaos Wheel the practice spins
  * @returns {Promise<import("../../src/application/AppContext.js").AppContext>}
  */
-async function appFor(request, content) {
-  const app = buildApp(content, request.help);
+async function appFor(request, content, wheel) {
+  const app = buildApp(content, request.help, wheel);
   if (request.scene === "starter") {
     return Object.freeze({ ...app, account: /** @type {any} */ (await starterAccount(content)) });
   }
@@ -590,9 +639,21 @@ async function appFor(request, content) {
   return app;
 }
 
-async function boot() {
-  const query = new URL(window.location.href).searchParams;
-  const request = {
+/**
+ * The Chaos Wheel the game spins, from its file; the still wheel when it is missing or wrong.
+ * @param {import("@magic8/engine/shared/Result.js").Result<unknown>} raw
+ */
+function wheelOf(raw) {
+  const built = raw.ok ? ChaosWheel.fromPlain(raw.value) : null;
+  return built?.ok ? built.value : ChaosWheel.STILL;
+}
+
+/**
+ * What the query string asks the preview for.
+ * @param {URLSearchParams} query
+ */
+function requestOf(query) {
+  return {
     scene: query.get("scene") ?? "menu",
     turns: countParam(query, "turns", 6),
     inspect: query.get("inspect") === "1",
@@ -603,17 +664,25 @@ async function boot() {
     deckId: query.get("deck"),
     topic: query.get("topic"),
     next: countParam(query, "next", 0),
-    procedural: query.get("art") === "procedural",
+    procedural: query.get("art") === "procedural" || query.get("art") === "table",
+    tableOnly: query.get("art") === "table",
     help: query.get("help") !== "0",
     online: { way: query.get("way"), guide: query.get("guide") === "1", buy: query.get("buy") === "1", entries: countParam(query, "entries", 3), eligible: query.get("eligible") !== "0" },
     daily: { opponents: query.get("opponents"), stage: optionalCount(query, "stage") },
     press: query.get("press"),
     home: { done: countParam(query, "done", 0), hidden: query.get("hidden") === "1" },
     news: optionalCount(query, "news"),
+    newsFile: query.get("newsFile"),
     live: query.get("live") === "1",
+    wheel: query.get("wheel"),
+    freeze: optionalCount(query, "freeze"),
   };
+}
+
+async function boot() {
+  const request = requestOf(new URL(window.location.href).searchParams);
   const source = new FetchContentSource(MANIFEST, (url, init) => fetch(url, init));
-  const [rawTheme, content, rawIllustrations, rawCharacterArt] = await Promise.all([source.load("theme"), loadContent(source, createCoreEffectRegistry()), source.load("illustrations"), source.load("characterArt")]);
+  const [rawTheme, content, rawIllustrations, rawCharacterArt, rawWheel] = await Promise.all([source.load("theme"), loadContent(source, createCoreEffectRegistry()), source.load("illustrations"), source.load("characterArt"), source.load("chaosWheel")]);
   if (!content.ok) {
     throw new Error(content.error.message);
   }
@@ -621,10 +690,11 @@ async function boot() {
   if (!theme.ok) {
     throw new Error(theme.error.message);
   }
-  const app = request.news === null ? await appFor(request, content.value) : Object.freeze({ ...(await appFor(request, content.value)), ...(await newsServices(source, content.value)) });
+  const wheel = wheelOf(rawWheel);
+  const app = request.news === null ? await appFor(request, content.value, wheel) : Object.freeze({ ...(await appFor(request, content.value, wheel)), ...(await newsServices(source, content.value, request.newsFile)) });
   const illustrations = await loadIllustrations(request.procedural || !rawIllustrations.ok ? null : rawIllustrations.value, content.value.catalog);
   const characterArt = await loadIllustrations(request.procedural || !rawCharacterArt.ok ? null : rawCharacterArt.value, ANY_ID, "characters");
-  const tableArt = request.procedural ? undefined : await loadTableArt();
+  const tableArt = request.procedural && !request.tableOnly ? undefined : await loadTableArt();
   const uiArt = paintedMenus();
   // The title face too, so the menu's name is never caught in the fallback one.
   await document.fonts.load(`900 72px ${theme.value.fonts.titleFamily}`);

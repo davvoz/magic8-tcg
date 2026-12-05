@@ -9,10 +9,6 @@
       "count": 3
     },
     {
-      "cardId": "rune_scribe",
-      "count": 2
-    },
-    {
       "cardId": "mind_sifter",
       "count": 2
     },
@@ -42,7 +38,7 @@
     },
     {
       "cardId": "arcane_insight",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "frost_bind",
@@ -59,6 +55,14 @@
     {
       "cardId": "disintegrate",
       "count": 3
+    },
+    {
+      "cardId": "conclave_archon",
+      "count": 2
+    },
+    {
+      "cardId": "the_fateweaver",
+      "count": 1
     }
   ]
 }

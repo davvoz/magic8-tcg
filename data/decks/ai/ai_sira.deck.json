@@ -6,7 +6,7 @@
   "cards": [
     {
       "cardId": "ember_imp",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "kindling_sprite",
@@ -58,6 +58,10 @@
     },
     {
       "cardId": "forest_blaze",
+      "count": 1
+    },
+    {
+      "cardId": "blazeheart_berserker",
       "count": 1
     }
   ]

@@ -110,6 +110,8 @@ Ogni boss porta al tavolo una regola che vale solo in quella partita. Le condizi
 | La Radice del Mondo | *Ancient Forest*: le creature costano 1 in meno a tutti | tutti |
 | L'Arcimago | *Forbidden Library*: tutti pescano una carta in più a turno | tutti |
 
+**La ruota del Chaos** (doc 30, da Season 3) **non gira nelle sfide**, né contro i personaggi né al tavolo del boss: le sfide hanno già la loro progressione e le regole dei boss, e una regola a caso in più non aggiungeva niente. La modalità `daily` non è fra quelle della ruota. In più una partita che porta condizioni sue non fa mai girare la ruota.
+
 **Nel motore** (`packages/engine/src/domain/conditions/`) una condizione è una regola della partita con i giocatori per cui vale. Il motore la interroga in pochi punti fissi: preparazione, inizio turno, pagamento di una carta, ingresso in campo di una creatura. Ogni tipo è una classe a sé, quindi un tipo nuovo non tocca il motore.
 
 | Tipo (`kind`) | Effetto |

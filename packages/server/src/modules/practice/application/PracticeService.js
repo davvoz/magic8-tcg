@@ -13,8 +13,16 @@
  * Nothing proves the other seat was the AI; what it does prove is that a
  * whole legal game was played to its end, which is what opening ranked play
  * asks of a new account.
+ *
+ * A practice game spins the Chaos Wheel too (docs/tcg/30-ruota-del-chaos.md):
+ * the report names the slice it landed on, and the game is played again by
+ * that slice's rule. Nothing proves the browser spun fairly, and nothing
+ * needs to: the slice holds for both seats, and a practice game only opens
+ * ranked play.
  */
 import { createCoreCommandRegistry } from "@magic8/engine/domain/commands/registerCoreCommands.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
+import { MatchConditions } from "@magic8/engine/domain/conditions/MatchConditions.js";
 import { DeckList } from "@magic8/engine/domain/decks/DeckList.js";
 import { validateDeck } from "@magic8/engine/domain/decks/DeckValidator.js";
 import { GameEndReason } from "@magic8/engine/domain/game/GameEventType.js";
@@ -27,13 +35,17 @@ export const MAX_PRACTICE_MOVES = 5000;
 const SEED = /^[0-9a-f]{64}$/;
 const SEAT_ID = /^[a-z0-9_-]{1,32}$/;
 const CARD_ID = /^[a-z0-9_-]{1,64}$/;
+const SLICE_ID = /^[a-z][a-z0-9_]{0,31}$/;
 const MAX_DECK_ENTRIES = 100;
 const MAX_COPIES = 60;
+/** The mode the wheel names practice games by. */
+export const PRACTICE_MODE = "practice";
 
 /**
  * @typedef {Readonly<{ id: string, deck: readonly Readonly<{ cardId: string, count: number }>[] }>} PracticeSeat
- * @typedef {Readonly<{ seed: string, you: string, players: readonly PracticeSeat[], moves: readonly Readonly<Record<string, unknown>>[] }>} PracticeReport
- *   `players` in seating order, the first player first; `you`: the id of the player's own seat
+ * @typedef {Readonly<{ seed: string, you: string, players: readonly PracticeSeat[], moves: readonly Readonly<Record<string, unknown>>[], wheel: string | null }>} PracticeReport
+ *   `players` in seating order, the first player first; `you`: the id of the player's own seat;
+ *   `wheel`: the Chaos Wheel slice the game was played by (null: none, the plain rules)
  */
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -44,6 +56,7 @@ export class PracticeService {
   #effects;
   #clock;
   #logger;
+  #wheel;
 
   /**
    * @param {{
@@ -52,14 +65,16 @@ export class PracticeService {
    *   effects: import("@magic8/engine/domain/effects/EffectRegistry.js").EffectRegistry,
    *   clock: import("../../../kernel/time.js").Clock,
    *   logger: import("../../../kernel/logger.js").Logger,
-   * }} deps
+   *   wheel?: ChaosWheel,
+   * }} deps `wheel`: the Chaos Wheel practice games may name a slice of (none: the still wheel)
    */
-  constructor({ repository, currentContent, effects, clock, logger }) {
+  constructor({ repository, currentContent, effects, clock, logger, wheel = ChaosWheel.STILL }) {
     this.#repository = repository;
     this.#currentContent = currentContent;
     this.#effects = effects;
     this.#clock = clock;
     this.#logger = logger;
+    this.#wheel = wheel;
   }
 
   /**
@@ -100,7 +115,8 @@ export class PracticeService {
    */
   #replay(report, decks, content) {
     const players = report.players.map((seat, index) => ({ id: seat.id, name: seat.id, deckList: decks[index] }));
-    const created = GameEngine.create({ rules: content.gameRules, catalog: content.catalog, effects: this.#effects, commands: createCoreCommandRegistry(), players, seed: report.seed });
+    const conditions = this.#conditionsOf(report);
+    const created = GameEngine.create({ rules: content.gameRules, catalog: content.catalog, effects: this.#effects, commands: createCoreCommandRegistry(), players, seed: report.seed, conditions });
     if (!created.ok) {
       throw new AppError("VALIDATION", `the game cannot be set up: ${created.error.message}`);
     }
@@ -120,6 +136,27 @@ export class PracticeService {
     }
     const end = engine.getSnapshot(null);
     return Object.freeze({ winnerId: end.winnerId, endReason: /** @type {string} a finished game has a reason */ (end.endReason), turnNumber: end.turnNumber });
+  }
+
+  /**
+   * The rule of the wheel slice the game was played by, for both seats; none without a slice.
+   * @param {PracticeReport} report
+   * @returns {MatchConditions}
+   */
+  #conditionsOf(report) {
+    if (report.wheel === null) {
+      return MatchConditions.NONE;
+    }
+    const slice = this.#wheel.spinsIn(PRACTICE_MODE) ? this.#wheel.slice(report.wheel) : undefined;
+    if (slice === undefined) {
+      throw new AppError("VALIDATION", "the game names no slice of the Chaos Wheel");
+    }
+    const playerIds = report.players.map((seat) => seat.id);
+    const conditions = MatchConditions.fromPlain(this.#wheel.conditionsOf(slice, playerIds), playerIds);
+    if (!conditions.ok) {
+      throw new AppError("VALIDATION", `the wheel's rule cannot be set up: ${conditions.error.message}`);
+    }
+    return conditions.value;
   }
 }
 
@@ -143,7 +180,7 @@ function parseReport(body) {
   if (!isObject(body)) {
     throw new AppError("VALIDATION", "expected a practice game");
   }
-  const { seed, you, players, moves } = /** @type {Record<string, unknown>} */ (body);
+  const { seed, you, players, moves, wheel = null } = /** @type {Record<string, unknown>} */ (body);
   if (typeof seed !== "string" || !SEED.test(seed)) {
     throw new AppError("VALIDATION", "invalid seed");
   }
@@ -156,7 +193,10 @@ function parseReport(body) {
   if (!areMoves(moves)) {
     throw new AppError("VALIDATION", "invalid moves");
   }
-  return Object.freeze({ seed, you, players, moves });
+  if (wheel !== null && (typeof wheel !== "string" || !SLICE_ID.test(wheel))) {
+    throw new AppError("VALIDATION", "invalid wheel slice");
+  }
+  return Object.freeze({ seed, you, players, moves, wheel });
 }
 
 /**

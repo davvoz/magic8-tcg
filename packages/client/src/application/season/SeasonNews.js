@@ -9,6 +9,8 @@
  * - cards: the new cards, revealed one by one
  * - cycle: factions that each beat the next, the last beating the first, each with its card
  * - changes: cards whose cost or rarity changed, each tagged nerf, buff or change
+ * - wheel: the Chaos Wheel (docs/tcg/30) beside a title and a text; the wheel
+ *   drawn is the game's own, so its slices are never written twice
  *
  * The file is fetched, so it is untrusted: anything malformed, or naming a
  * card or faction the game does not know, rejects the whole of it, and the
@@ -17,7 +19,7 @@
 
 export const SEASON_NEWS_SCHEMA_VERSION = 1;
 
-export const NewsPageKind = Object.freeze({ INTRO: "intro", FEATURES: "features", CARDS: "cards", CYCLE: "cycle", CHANGES: "changes" });
+export const NewsPageKind = Object.freeze({ INTRO: "intro", FEATURES: "features", CARDS: "cards", CYCLE: "cycle", CHANGES: "changes", WHEEL: "wheel" });
 export const ChangeTag = Object.freeze({ NERF: "nerf", BUFF: "buff", CHANGE: "change" });
 
 const ID = /^[a-z0-9][a-z0-9_-]{0,31}$/;
@@ -37,13 +39,15 @@ const LIMITS = Object.freeze({
 });
 
 /**
- * @typedef {Readonly<{ cost?: number, rarity?: string }>} CardFacts
+ * @typedef {Readonly<{ cost?: number, rarity?: string, stats?: string, aura?: string, damage?: number }>} CardFacts
+ *   what a change touched: `stats` attack/health ("2/2"), `aura` what a lord gives ("+0/+2"), `damage` what a spell deals
  * @typedef {Readonly<{ kind: "intro", text: string, cardIds: readonly string[] }>} IntroPage
  * @typedef {Readonly<{ kind: "features", title: string, items: readonly Readonly<{ name: string, text: string, cardId: string }>[] }>} FeaturesPage
  * @typedef {Readonly<{ kind: "cards", title: string, text: string, cardIds: readonly string[] }>} CardsPage
  * @typedef {Readonly<{ kind: "cycle", title: string, text: string, steps: readonly Readonly<{ faction: string, cardId: string }>[] }>} CyclePage
  * @typedef {Readonly<{ kind: "changes", title: string, items: readonly Readonly<{ cardId: string, tag: string, text: string, before: CardFacts, after: CardFacts }>[] }>} ChangesPage
- * @typedef {IntroPage | FeaturesPage | CardsPage | CyclePage | ChangesPage} NewsPage
+ * @typedef {Readonly<{ kind: "wheel", title: string, text: string }>} WheelPage
+ * @typedef {IntroPage | FeaturesPage | CardsPage | CyclePage | ChangesPage | WheelPage} NewsPage
  * @typedef {Readonly<{ id: string, eyebrow: string, name: string, accent: string, pages: readonly NewsPage[] }>} SeasonNews
  * @typedef {{ ok: true, value: SeasonNews } | { ok: false, message: string }} SeasonNewsResult
  */
@@ -128,6 +132,11 @@ const PAGE_READERS = Object.freeze({
       });
     }),
   }),
+  [NewsPageKind.WHEEL]: (page, path) => ({
+    kind: NewsPageKind.WHEEL,
+    title: text(page.title, `${path}.title`, LIMITS.title),
+    text: text(page.text, `${path}.text`, LIMITS.text),
+  }),
 });
 
 /**
@@ -153,18 +162,51 @@ function pageOf(raw, path, known) {
  */
 function facts(raw, path, known) {
   const fields = object(raw, path);
-  /** @type {{ cost?: number, rarity?: string }} */
+  /** @type {{ cost?: number, rarity?: string, stats?: string, aura?: string, damage?: number }} */
   const result = {};
-  if (fields.cost !== undefined) {
-    if (!Number.isInteger(fields.cost) || /** @type {number} */ (fields.cost) < 0 || /** @type {number} */ (fields.cost) > LIMITS.cost) {
-      throw new Invalid(`${path}.cost must be a whole number from 0 to ${LIMITS.cost}`);
+  for (const key of /** @type {const} */ (["cost", "damage"])) {
+    if (fields[key] !== undefined) {
+      result[key] = amount(fields[key], `${path}.${key}`);
     }
-    result.cost = /** @type {number} */ (fields.cost);
   }
   if (fields.rarity !== undefined) {
     result.rarity = oneOf(fields.rarity, `${path}.rarity`, known.rarities);
   }
+  for (const [key, shape] of /** @type {const} */ ([["stats", STATS], ["aura", AURA]])) {
+    if (fields[key] !== undefined) {
+      result[key] = shaped(fields[key], `${path}.${key}`, shape);
+    }
+  }
   return Object.freeze(result);
+}
+
+/** Attack and health, "2/2"; what an aura gives, "+0/+2". */
+const STATS = /^\d{1,2}\/\d{1,2}$/;
+const AURA = /^[+-]\d{1,2}\/[+-]\d{1,2}$/;
+
+/**
+ * @param {unknown} raw
+ * @param {string} path
+ * @returns {number}
+ */
+function amount(raw, path) {
+  if (!Number.isInteger(raw) || /** @type {number} */ (raw) < 0 || /** @type {number} */ (raw) > LIMITS.cost) {
+    throw new Invalid(`${path} must be a whole number from 0 to ${LIMITS.cost}`);
+  }
+  return /** @type {number} */ (raw);
+}
+
+/**
+ * @param {unknown} raw
+ * @param {string} path
+ * @param {RegExp} shape
+ * @returns {string}
+ */
+function shaped(raw, path, shape) {
+  if (typeof raw !== "string" || !shape.test(raw)) {
+    throw new Invalid(`${path} must look like ${shape === AURA ? '"+0/+2"' : '"2/2"'}`);
+  }
+  return raw;
 }
 
 /**

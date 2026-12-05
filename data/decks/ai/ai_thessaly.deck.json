@@ -10,7 +10,7 @@
     },
     {
       "cardId": "steel_sentinel",
-      "count": 2
+      "count": 1
     },
     {
       "cardId": "bulwark_engine",
@@ -22,7 +22,7 @@
     },
     {
       "cardId": "mind_sifter",
-      "count": 3
+      "count": 2
     },
     {
       "cardId": "clockwork_knight",
@@ -71,6 +71,14 @@
     {
       "cardId": "disintegrate",
       "count": 3
+    },
+    {
+      "cardId": "conclave_archon",
+      "count": 1
+    },
+    {
+      "cardId": "arc_cannon",
+      "count": 1
     }
   ]
 }

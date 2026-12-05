@@ -15,6 +15,9 @@
  * - changes: each card with its old and new cost and rarity (the old ones
  *   struck through), and a stamp slammed onto it (nerf, buff, changed) with
  *   a jolt of the page
+ * - wheel: the title and text on the left, and on the right the Chaos Wheel
+ *   (the game's own, `wheel`) growing in, spun hard and slowing to a lazy
+ *   turn that never stops
  *
  * A page change slides the old page out and the new one in. Sounds play as
  * things land (`play`). Time comes from `tick`; `settled` starts every page
@@ -25,6 +28,7 @@ import { SoundCue } from "../../../application/audio/SoundCue.js";
 import { ChangeTag, NewsPageKind } from "../../../application/season/SeasonNews.js";
 import { Easing } from "../../animation/Tween.js";
 import { CARD_SIZE } from "../../board/BoardLayout.js";
+import { WHEEL_DISC_RADIUS, paintWheelDisc } from "../../board/ChaosWheelNode.js";
 import { CardFaceProfile } from "../../cards/CardFace.js";
 import { drawCard, drawCardBack } from "../../cards/CardRenderer.js";
 import { wrapText } from "../../text/textUtils.js";
@@ -68,7 +72,8 @@ const STAMPS = Object.freeze({
  * @typedef {{
  *   context: CanvasRenderingContext2D, theme: Theme, size: Sizes, clockMs: number, news: SeasonNews,
  *   cardOf: (cardId: string) => CardFaceModel | null, rarityOf: (cardId: string) => string | null,
- * }} Stage what every painter draws with: the canvas, the look, the show's clock, the cards
+ *   wheel: readonly import("../../board/WheelSpin.js").WheelSector[],
+ * }} Stage what every painter draws with: the canvas, the look, the show's clock, the cards, the Chaos Wheel's sectors
  * @typedef {{ x: number, y: number, size: number, speed: number, phase: number, light: boolean }} Mote
  * @typedef {Readonly<{ atMs: number, cue: string, gain?: number }>} Beat a sound of a page, at its time
  */
@@ -77,6 +82,8 @@ export class SeasonNewsShow extends UiNode {
   #news;
   #cardOf;
   #rarityOf;
+  /** @type {readonly import("../../board/WheelSpin.js").WheelSector[]} */
+  #wheel;
   #play;
   #size;
   #settled;
@@ -91,7 +98,8 @@ export class SeasonNewsShow extends UiNode {
   #motes;
 
   /**
-   * @param {{ id?: string, x?: number, y?: number, width: number, height: number, news: SeasonNews, cardOf: (cardId: string) => CardFaceModel | null, rarityOf: (cardId: string) => string | null, play?: PlaySound, compact?: boolean, settled?: boolean, startPage?: number }} options
+   * @param {{ id?: string, x?: number, y?: number, width: number, height: number, news: SeasonNews, cardOf: (cardId: string) => CardFaceModel | null, rarityOf: (cardId: string) => string | null, play?: PlaySound, compact?: boolean, settled?: boolean, startPage?: number, wheel?: readonly import("../../board/WheelSpin.js").WheelSector[] }} options
+   *   `wheel`: the Chaos Wheel's sectors, for a wheel page (none: the page shows its words alone)
    */
   constructor(options) {
     super(options);
@@ -99,6 +107,7 @@ export class SeasonNewsShow extends UiNode {
     this.#news = options.news;
     this.#cardOf = options.cardOf;
     this.#rarityOf = options.rarityOf;
+    this.#wheel = options.wheel ?? [];
     this.#play = options.play ?? (() => undefined);
     this.#size = options.compact === true ? SIZES.compact : SIZES.wide;
     this.#settled = options.settled === true;
@@ -154,7 +163,7 @@ export class SeasonNewsShow extends UiNode {
   paint(context, theme) {
     const area = this.bounds;
     /** @type {Stage} */
-    const stage = { context, theme, size: this.#size, clockMs: this.#clockMs, news: this.#news, cardOf: this.#cardOf, rarityOf: this.#rarityOf };
+    const stage = { context, theme, size: this.#size, clockMs: this.#clockMs, news: this.#news, cardOf: this.#cardOf, rarityOf: this.#rarityOf, wheel: this.#wheel };
     context.save();
     roundedRectPath(context, area, theme.spacing.radius);
     context.clip();
@@ -175,7 +184,7 @@ export class SeasonNewsShow extends UiNode {
   #enter(index) {
     this.#page = index;
     this.#pageMs = this.#settled ? SETTLED_MS : 0;
-    this.#beats = this.#settled ? [] : [...beatsOf(this.#news.pages[index], this.#rarityOf)].sort((a, b) => a.atMs - b.atMs);
+    this.#beats = this.#settled ? [] : [...beatsOf(this.#news.pages[index], this.#rarityOf, this.#wheel)].sort((a, b) => a.atMs - b.atMs);
   }
 
   /**
@@ -207,6 +216,7 @@ const PAINTERS = Object.freeze({
   [NewsPageKind.CARDS]: paintCards,
   [NewsPageKind.CYCLE]: paintCycle,
   [NewsPageKind.CHANGES]: paintChanges,
+  [NewsPageKind.WHEEL]: paintWheelPage,
 });
 
 /** When the intro's parts come in. */
@@ -436,7 +446,7 @@ function paintFlip(stage, { cardId, center, width, height }, since) {
   if (turn < 0.5 || card === null) {
     drawCardBack(context, theme, at);
   } else {
-    drawCard(context, theme, card, { ...at, alpha: 1, profile: faceFor(height), rarity });
+    drawCard(context, theme, card, { ...at, alpha: context.globalAlpha, profile: faceFor(height), rarity });
   }
   context.restore();
 }
@@ -623,6 +633,9 @@ function paintArrow(stage, { from, to, center, clearance, color, victim, drawn }
   context.restore();
 }
 
+/** The values a change may touch, beside the rarity, with their labels. */
+const FACT_LABELS = /** @type {const} */ ([["cost", "Cost"], ["stats", "Stats"], ["aura", "Aura"], ["damage", "Damage"]]);
+
 /** When a change's parts come in: the card, each fact, the strike through the old values, the stamp. */
 const CHANGE = Object.freeze({ card: [150, 650], fact: 500, factStep: 220, factMs: 400, strike: 300, strikeMs: 250, stamp: 1250, stampMs: 210, shakeMs: 320, rowStep: 450 });
 
@@ -704,7 +717,7 @@ function paintChange(stage, row, item, ms) {
 }
 
 /**
- * The cost and rarity a change touched, old and new, coloured: a new cost by the change's tag, a rarity by its own colour.
+ * What a change touched (cost, stats, aura, damage, rarity), old and new, coloured: a new value by the change's tag, a rarity by its own colour.
  * @param {Theme} theme
  * @param {ChangeItem} item
  * @returns {Fact[]}
@@ -713,9 +726,11 @@ function factsOf(theme, item) {
   const { before, after } = item;
   /** @type {Fact[]} */
   const facts = [];
-  if (before.cost !== undefined || after.cost !== undefined) {
-    const tagColor = /** @type {Record<string, string>} */ (theme.colors)[STAMPS[item.tag].color] ?? theme.colors.accent;
-    facts.push({ label: "Cost", before: String(before.cost ?? "–"), after: String(after.cost ?? "–"), beforeColor: theme.colors.textMuted, afterColor: tagColor });
+  const tagColor = /** @type {Record<string, string>} */ (theme.colors)[STAMPS[item.tag].color] ?? theme.colors.accent;
+  for (const [key, label] of FACT_LABELS) {
+    if (before[key] !== undefined || after[key] !== undefined) {
+      facts.push({ label, before: String(before[key] ?? "–"), after: String(after[key] ?? "–"), beforeColor: theme.colors.textMuted, afterColor: tagColor });
+    }
   }
   if (before.rarity !== undefined || after.rarity !== undefined) {
     facts.push({ label: "Rarity", before: rarityLabel(before.rarity), after: rarityLabel(after.rarity), beforeColor: rarityColor(theme, before.rarity), afterColor: rarityColor(theme, after.rarity) });
@@ -1008,7 +1023,7 @@ function paintCardAt(stage, card, { x, y, height, angle, alpha, rarity }) {
   context.shadowColor = "transparent";
   context.shadowBlur = 0;
   context.shadowOffsetY = 0;
-  drawCard(context, stage.theme, card, { x: -width / 2, y: -height / 2, width, height, alpha, profile: faceFor(height), rarity });
+  drawCard(context, stage.theme, card, { x: -width / 2, y: -height / 2, width, height, alpha: alpha * context.globalAlpha, profile: faceFor(height), rarity });
   context.restore();
 }
 
@@ -1056,13 +1071,93 @@ function paintDots(stage, area, { page, count }) {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+/** The wheel page's wheel: when it grows in, how far it is spun and how long it slows down to its stop. */
+const SPIN = Object.freeze({ grow: [0, 600], spinMs: 3200, turns: 3, from: 0.85, clickStepMs: 4 });
+
+/**
+ * How far the news wheel has turned at `ms` into its page, in whole turns.
+ * @param {number} ms
+ * @param {readonly import("../../board/WheelSpin.js").WheelSector[]} sectors
+ */
+function newsWheelTurn(ms, sectors) {
+  return (SPIN.turns - stopAt(sectors)) * Easing.easeOutCubic(progress(ms, [SPIN.grow[1], SPIN.grow[1] + SPIN.spinMs]));
+}
+
+/**
+ * The wheel's clicks, as the match's wheel makes them: one each time another sector comes under the pointer, fast
+ * while it races, one by one as it slows down.
+ * @param {readonly import("../../board/WheelSpin.js").WheelSector[]} sectors
+ * @returns {Beat[]}
+ */
+function wheelClicks(sectors) {
+  if (sectors.length === 0) {
+    return [];
+  }
+  const under = (/** @type {number} */ ms) => {
+    const at = ((-newsWheelTurn(ms, sectors) % 1) + 1) % 1;
+    return sectors.findIndex((sector) => at >= sector.start && at < sector.end);
+  };
+  /** @type {Beat[]} */
+  const clicks = [];
+  let sector = under(SPIN.grow[1]);
+  for (let ms = SPIN.grow[1]; ms <= SPIN.grow[1] + SPIN.spinMs; ms += SPIN.clickStepMs) {
+    const now = under(ms);
+    if (now !== sector) {
+      sector = now;
+      clicks.push({ atMs: ms, cue: SoundCue.WHEEL_TICK, gain: 0.8 });
+    }
+  }
+  return clicks;
+}
+
+/**
+ * Where the news wheel stops, as a fraction of a turn from its start: the middle of its first sector with a rule (of
+ * its first sector, when none has one).
+ * @param {readonly import("../../board/WheelSpin.js").WheelSector[]} sectors
+ */
+function stopAt(sectors) {
+  const sector = sectors.find((each) => each.slice.rule !== null) ?? sectors[0];
+  return (sector.start + sector.end) / 2;
+}
+
+/**
+ * The Chaos Wheel beside the page's words: grown in, spun hard, slowing to a stop with the pointer on the middle of
+ * its first slice with a rule.
+ * @param {Stage} stage
+ * @param {Rect} area
+ * @param {import("../../../application/season/SeasonNews.js").WheelPage} page
+ * @param {number} ms
+ */
+function paintWheelPage(stage, area, page, ms) {
+  const { context, theme } = stage;
+  const textWidth = stage.wheel.length === 0 ? area.width : area.width * 0.42;
+  paintSideText(stage, { x: area.x, y: area.y, width: textWidth, height: area.height }, page, ms);
+  if (stage.wheel.length === 0) {
+    return;
+  }
+  const wheelArea = { x: area.x + textWidth, y: area.y, width: area.width - textWidth, height: area.height };
+  const radius = Math.min(wheelArea.width * 0.34, wheelArea.height * 0.36);
+  const center = { x: wheelArea.x + wheelArea.width / 2, y: wheelArea.y + wheelArea.height / 2 + radius * 0.08 };
+  const grown = Easing.easeOutCubic(progress(ms, SPIN.grow));
+  const rotation = newsWheelTurn(ms, stage.wheel);
+  const scale = (radius / WHEEL_DISC_RADIUS) * (SPIN.from + (1 - SPIN.from) * grown);
+  paintHalo(context, theme.colors.accent, { center, radius: radius * 1.5, strength: 0.35 * grown });
+  context.save();
+  context.globalAlpha *= grown;
+  context.translate(center.x, center.y);
+  context.scale(scale, scale);
+  paintWheelDisc(context, theme, { at: { x: 0, y: 0 }, radius: WHEEL_DISC_RADIUS, sectors: stage.wheel, rotation });
+  context.restore();
+}
+
 /**
  * The sounds of a page, at their times.
  * @param {NewsPage} page
  * @param {(cardId: string) => string | null} rarityOf
+ * @param {readonly import("../../board/WheelSpin.js").WheelSector[]} wheel the Chaos Wheel's sectors, for its clicks
  * @returns {Beat[]}
  */
-function beatsOf(page, rarityOf) {
+function beatsOf(page, rarityOf, wheel) {
   switch (page.kind) {
     case NewsPageKind.INTRO:
       return [{ atMs: INTRO.title[0], cue: SoundCue.RARE_REVEAL, gain: 0.9 }, ...page.cardIds.map((_, index) => ({ atMs: INTRO.cards + index * INTRO.cardStep + INTRO.cardMs * 0.6, cue: SoundCue.CARD_PLACE, gain: 0.8 }))];
@@ -1078,6 +1173,8 @@ function beatsOf(page, rarityOf) {
       const arrowsFrom = WHEEL.first + page.steps.length * WHEEL.step + WHEEL.popMs * 0.5;
       return [...page.steps.map((_, index) => ({ atMs: WHEEL.first + index * WHEEL.step, cue: SoundCue.CARD_PLACE, gain: 0.7 })), ...page.steps.map((_, index) => ({ atMs: arrowsFrom + index * WHEEL.arrowStep, cue: SoundCue.TARGET_SEEK, gain: 0.5 }))];
     }
+    case NewsPageKind.WHEEL:
+      return [{ atMs: SPIN.grow[1], cue: SoundCue.TARGET_SEEK, gain: 0.7 }, ...wheelClicks(wheel)];
     case NewsPageKind.CHANGES:
       return page.items.flatMap((_, index) => [{ atMs: index * CHANGE.rowStep + CHANGE.card[0], cue: SoundCue.CARD_PLACE }, { atMs: index * CHANGE.rowStep + CHANGE.stamp + CHANGE.stampMs, cue: SoundCue.HIT_CREATURE }]);
     default:

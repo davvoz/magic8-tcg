@@ -30,8 +30,17 @@
  * Such a game is protocol v1 (the AI cannot sign moves, so nobody does),
  * plays by its mode's time policy, and, being a player against the house,
  * its result is not published on chain.
+ *
+ * Before a game that brings no rules of its own is created, the Chaos Wheel
+ * spins when its mode is one of the wheel's (docs/tcg/30-ruota-del-chaos.md):
+ * the slice it lands on is stored with the game, and its rule, if any, joins
+ * the game's conditions, so GAME_CREATED records it, the engine plays by it
+ * and a replay plays the same game. A boss fight brings its own rule and
+ * auto games never spin.
  */
 import { createCoreCommandRegistry } from "@magic8/engine/domain/commands/registerCoreCommands.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
+import { ChaChaRandom } from "@magic8/engine/domain/random/ChaChaRandom.js";
 import { EntropySource, GameMode, GameProtocol, GameRecorder, LATEST_GAME_PROTOCOL, SEATS, ackMessage, bytesToHex, canonicalDeck, createGameEngine, deckCommitment, gameResultRecord, hexToBytes, seedCommitment } from "@magic8/protocol";
 import { assertImplements } from "../../../kernel/contracts.js";
 import { ulid } from "../../../kernel/ulid.js";
@@ -71,6 +80,7 @@ export class GameService {
   #gameProtocol;
   #createAi;
   #timePolicies;
+  #wheel;
   /** @type {((summary: import("./ports.js").FinishedGame) => Promise<void>)[]} */
   #finishedListeners = [];
   /** @type {((summary: import("./ports.js").AbortedGame) => Promise<void>)[]} */
@@ -105,10 +115,12 @@ export class GameService {
    *   gameProtocol?: number,
    *   createAi?: import("./ports.js").AiFactory | null,
    *   timePolicies?: Readonly<Record<string, Partial<import("../domain/TurnClock.js").TimePolicy>>>,
+   *   wheel?: ChaosWheel,
    * }} deps `gameProtocol`: the version new games are created with (2: signed moves, which needs `signatures`);
-   *   `createAi`: builds the AI of a seat the server plays (none: no such games); `timePolicies`: per mode, over `timePolicy`
+   *   `createAi`: builds the AI of a seat the server plays (none: no such games); `timePolicies`: per mode, over `timePolicy`;
+   *   `wheel`: the Chaos Wheel new games spin (none: the still wheel, every game by the plain rules)
    */
-  constructor({ repository, currentContent, contentVersion, effects, secrets, notifier, clock, random, unitOfWork, audit, logger, network, results = null, timePolicy = {}, ackSigner = null, signatures = null, gameProtocol = LATEST_GAME_PROTOCOL, createAi = null, timePolicies = {} }) {
+  constructor({ repository, currentContent, contentVersion, effects, secrets, notifier, clock, random, unitOfWork, audit, logger, network, results = null, timePolicy = {}, ackSigner = null, signatures = null, gameProtocol = LATEST_GAME_PROTOCOL, createAi = null, timePolicies = {}, wheel = ChaosWheel.STILL }) {
     assertImplements(repository, GAME_REPOSITORY_METHODS, "GameRepository");
     this.#repository = repository;
     this.#currentContent = currentContent;
@@ -128,6 +140,7 @@ export class GameService {
     this.#gameProtocol = gameProtocol;
     this.#createAi = createAi;
     this.#timePolicies = timePolicies;
+    this.#wheel = wheel;
     this.#timePolicy = Object.freeze({ ...DEFAULT_TIME_POLICY, ...timePolicy });
   }
 
@@ -199,11 +212,14 @@ export class GameService {
    * the tickets and creates the game atomically). Nothing is announced:
    * call launchGame once the unit of work has committed.
    * @param {{ mode?: string, entrants: readonly Entrant[], conditions?: readonly Readonly<Record<string, unknown>>[] }} request
-   *   `conditions`: the game's match conditions as plain data, naming seats (a boss fight's, docs/tcg/24-sfide.md)
+   *   `conditions`: the game's match conditions as plain data, naming seats (a boss fight's, docs/tcg/24-sfide.md);
+   *   without any, the Chaos Wheel spins in the modes it spins in, and its slice's rule becomes the game's
    * @returns {Promise<Readonly<{ game: import("./ports.js").StoredGame, recorder: GameRecorder }>>}
    */
-  async stageGame({ mode = GameMode.CASUAL, entrants, conditions = [] }) {
+  async stageGame({ mode = GameMode.CASUAL, entrants, conditions: brought = [] }) {
     const { hash, engineVersion } = this.#currentContent();
+    const slice = brought.length === 0 && this.#wheel.spinsIn(mode) ? this.#wheel.spin(ChaChaRandom.fromSeed(bytesToHex(this.#random.bytes(SECRET_BYTES)))) : null;
+    const conditions = slice === null ? brought : this.#wheel.conditionsOf(slice, SEATS);
     const seatsAi = entrants.some((entrant) => entrant.ai !== undefined);
     if (seatsAi && this.#createAi === null) {
       throw new Error("a game seats the AI but nothing builds AIs (createAi)");
@@ -236,6 +252,7 @@ export class GameService {
       startedAt: null,
       finishedAt: null,
       conditions: Object.freeze([...conditions]),
+      wheel: slice?.id ?? null,
       players: Object.freeze(
         entrants.map((entrant, index) =>
           Object.freeze({
@@ -253,7 +270,7 @@ export class GameService {
       ),
     });
     await this.#repository.insertGame(game, created);
-    await this.#audit.record({ actorKind: "system", action: "gameplay.game_created", targetKind: "game", targetId: id, details: { mode, seats: entrants.map((entrant) => entrant.account), content: hash } });
+    await this.#audit.record({ actorKind: "system", action: "gameplay.game_created", targetKind: "game", targetId: id, details: { mode, seats: entrants.map((entrant) => entrant.account), content: hash, ...(slice === null ? {} : { wheel: slice.id }) } });
     return Object.freeze({ game, recorder });
   }
 
@@ -299,6 +316,7 @@ export class GameService {
       startedAt: null,
       finishedAt: null,
       conditions: Object.freeze([]),
+      wheel: null,
       players,
     });
     await this.#repository.insertGame(game, created);

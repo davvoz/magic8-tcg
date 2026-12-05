@@ -58,6 +58,7 @@ import { MatchSetupService } from "./application/match/MatchSetupService.js";
 import { TutorialService } from "./application/tutorial/TutorialService.js";
 import { createCoreEffectRegistry } from "@magic8/engine/domain/effects/registerCoreEffects.js";
 import { buildAiDecks } from "@magic8/engine/domain/content/AiDecks.js";
+import { ChaosWheel } from "@magic8/engine/domain/conditions/ChaosWheel.js";
 import { WebAudioOutput } from "./infrastructure/audio/WebAudioOutput.js";
 import { createBrowserAudioContext, followVisibility, unlockOnGesture } from "./infrastructure/audio/browserAudio.js";
 import { createCoreSoundBank } from "./infrastructure/audio/registerCorePatches.js";
@@ -161,6 +162,8 @@ const CONTENT_MANIFEST = Object.freeze({
   illustrations: "data/art/illustrations.json",
   characterArt: "data/art/characters.json",
   seasonNews: "data/ui/season-news.json",
+  // The Chaos Wheel games spin before they begin (docs/tcg/30-ruota-del-chaos.md).
+  chaosWheel: "data/rules/chaos-wheel.json",
   // The AI's own decks (the daily challenges' characters'), which the practice AI plays.
   aiDecks: Object.freeze(["kael", "sira", "brunn", "varek", "morwen", "notary", "elda", "rook", "ilyra", "thessaly"].map((id) => `data/decks/ai/ai_${id}.deck.json`)),
 });
@@ -446,7 +449,7 @@ async function boot() {
   const firstScreenArt = Promise.all([loading.track(uiArt.preload()), loading.track(tableArt.preload())]);
   loading.say("Shuffling the decks…");
   const track = loading.track.bind(loading);
-  const [rawTheme, content, rawRarities, rawIllustrations, rawCharacterArt, rawSeasonNews, rawAiDecks] = await Promise.all([track(source.load("theme")), track(loadContent(source, createCoreEffectRegistry())), track(source.load("rarities")), track(source.load("illustrations")), track(source.load("characterArt")), track(source.load("seasonNews")), track(source.load("aiDecks")), track(identity.restore()), track(google.refresh())]);
+  const [rawTheme, content, rawRarities, rawIllustrations, rawCharacterArt, rawSeasonNews, rawAiDecks, rawChaosWheel] = await Promise.all([track(source.load("theme")), track(loadContent(source, createCoreEffectRegistry())), track(source.load("rarities")), track(source.load("illustrations")), track(source.load("characterArt")), track(source.load("seasonNews")), track(source.load("aiDecks")), track(source.load("chaosWheel")), track(identity.restore()), track(google.refresh())]);
   loading.say("Gilding the table…");
   if (!content.ok) {
     showFatal("Content failed to load", content.error.message);
@@ -478,6 +481,7 @@ async function boot() {
   const onboarding = buildOnboarding(localStore, storageAvailable);
   const seasonNews = buildSeasonNews(rawSeasonNews, content.value, rarities, { localStore, storageAvailable });
   const aiDecks = buildAiDeckFiles(rawAiDecks, content.value);
+  const chaosWheel = buildChaosWheel(rawChaosWheel);
   const selectedDeck = buildSelectedDeck(localStore, storageAvailable);
   const browserDecks = new StoredDeckRepository({ store: storageAvailable ? localStore : new InMemoryStore(), logger });
   // Signed in, decks live in the account (only owned cards); otherwise in this browser.
@@ -593,7 +597,7 @@ async function boot() {
   });
 
   const effects = createCoreEffectRegistry();
-  const matchSetup = new MatchSetupService({ content: content.value, effects, scheduler: browserScheduler, logger });
+  const matchSetup = new MatchSetupService({ content: content.value, effects, scheduler: browserScheduler, logger, wheel: chaosWheel });
   const tutorial = new TutorialService({ matchSetup, content: content.value });
   followMilestones({ progress: onboarding, identity, tutorial, daily, online });
   /** @type {import("./application/AppContext.js").AppContext} */
@@ -853,6 +857,19 @@ function buildAiDeckFiles(raw, content) {
   if (!built.ok) {
     logger.warn("the AI's decks unavailable; it plays the preconstructed ones", built.error.message);
     return [];
+  }
+  return built.value;
+}
+
+/**
+ * The Chaos Wheel; without it (the file missing or broken) practice games are played by the plain rules and no slice is shown.
+ * @param {import("@magic8/engine/shared/Result.js").Ok<unknown> | import("@magic8/engine/shared/Result.js").Fail} raw the wheel's file
+ */
+function buildChaosWheel(raw) {
+  const built = raw.ok ? ChaosWheel.fromPlain(raw.value) : raw;
+  if (!built.ok) {
+    logger.warn("the chaos wheel unavailable; games are shown without it", built.error.message);
+    return ChaosWheel.STILL;
   }
   return built.value;
 }

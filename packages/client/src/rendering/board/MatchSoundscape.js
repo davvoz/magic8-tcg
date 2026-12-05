@@ -7,8 +7,10 @@
  * the lunge and hits as it arrives (MatchPresenter.landsAfter), a creature
  * that died crumbles as it falls, a hand drawn is dealt card by card.
  * The moments played over the table — a cast held up, an ability's rune, a
- * turn banner, a random discard's crosshair — and the opening toss and the
- * end of the match are heard as they reach each stage (`follow`), so a
+ * turn banner, a random discard's crosshair — the opening toss, the Chaos
+ * Wheel (a click for every sector going by under its pointer, a chord when
+ * its rule is told) and the end of the match are heard as they reach each
+ * stage (`follow`), so a
  * spell strikes when its beams arrive however long it was held up to be read.
  *
  * Sounds are placed in the stereo field by where they happen on the board,
@@ -68,6 +70,8 @@ export class MatchSoundscape {
   #toss = { flip: null, thrown: false, landed: false, told: false };
   /** The end being heard, and its stages heard so far. @type {{ sequence: import("./GameOverSequence.js").GameOverSequence | null, cracked: boolean, burst: boolean, told: boolean }} */
   #end = { sequence: null, cracked: false, burst: false, told: false };
+  /** The wheel being heard: the sector under its pointer at the last click, and whether its verdict was heard. @type {{ spin: import("./WheelSpin.js").WheelSpin | null, sector: number, told: boolean }} */
+  #wheel = { spin: null, sector: -1, told: false };
 
   /**
    * @param {{ sound: import("../scenes/Scene.js").SoundPlayer | undefined, animation: Readonly<Record<string, number>>, viewerId: string }} deps
@@ -97,14 +101,15 @@ export class MatchSoundscape {
 
   /**
    * Follows the moments over the table, the toss and the end of the match, frame by frame.
-   * @param {{ presenter: MatchPresenter, toss: import("./CoinFlip.js").CoinFlip | null, ending: import("./GameOverSequence.js").GameOverSequence | null }} board
+   * @param {{ presenter: MatchPresenter, toss: import("./CoinFlip.js").CoinFlip | null, wheel?: import("./WheelSpin.js").WheelSpin | null, ending: import("./GameOverSequence.js").GameOverSequence | null }} board
    */
-  follow({ presenter, toss, ending }) {
+  follow({ presenter, toss, wheel = null, ending }) {
     if (this.#sound === undefined) {
       return;
     }
     this.#followMoment(presenter.moment);
     this.#followToss(toss);
+    this.#followWheel(wheel);
     this.#followEnd(ending);
   }
 
@@ -306,6 +311,27 @@ export class MatchSoundscape {
       this.#play(SoundCue.COIN_LAND);
     }
     if (!heard.told && flip.frame.verdict > 0) {
+      heard.told = true;
+      this.#play(SoundCue.TOSS_VERDICT);
+    }
+  }
+
+  /** @param {import("./WheelSpin.js").WheelSpin | null} spin */
+  #followWheel(spin) {
+    const heard = this.#wheel;
+    if (spin !== heard.spin) {
+      this.#wheel = { spin, sector: spin?.sectorUnderPointer ?? -1, told: false };
+      return;
+    }
+    if (spin === null) {
+      return;
+    }
+    const sector = spin.sectorUnderPointer;
+    if (sector !== heard.sector) {
+      heard.sector = sector;
+      this.#play(SoundCue.WHEEL_TICK);
+    }
+    if (!heard.told && spin.frame.verdict > 0) {
       heard.told = true;
       this.#play(SoundCue.TOSS_VERDICT);
     }

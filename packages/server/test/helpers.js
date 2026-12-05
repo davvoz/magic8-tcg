@@ -139,7 +139,9 @@ const signedMovesSetting = (options) => String(options.signedMoves === true);
  * The application on an emptied test database. Everything the server keeps
  * lives in `database`: building a second app on it is a server restart.
  * A restarted app needs its own `random` label, or it would mint the same ids again.
- * @param {{ policy?: object, env?: Record<string, string>, database?: import("../src/platform/db/Database.js").Database, clock?: ManualClock, chain?: FakeChain, random?: ReturnType<typeof deterministicRandom>, version?: string, pingWall?: object, pingImages?: object, pingAvatars?: object, googleSignIn?: object }} [options] `version`: the product version /api/maintenance names; `pingWall`: cur8.fun's Pings walls (none: sharing is not offered); `pingImages`: where their pictures go; `pingAvatars`: the players' profile pictures; `googleSignIn`: fakes of Google and join.cur8 (none: not offered)
+ * The Chaos Wheel stays still unless a test asks for it (`chaosWheel`: true for the bundled wheel, or a wheel's data),
+ * so that games are played by the plain rules and the deterministic randomness goes where it always went.
+ * @param {{ chaosWheel?: boolean | object, policy?: object, env?: Record<string, string>, database?: import("../src/platform/db/Database.js").Database, clock?: ManualClock, chain?: FakeChain, random?: ReturnType<typeof deterministicRandom>, version?: string, pingWall?: object, pingImages?: object, pingAvatars?: object, googleSignIn?: object }} [options] `version`: the product version /api/maintenance names; `pingWall`: cur8.fun's Pings walls (none: sharing is not offered); `pingImages`: where their pictures go; `pingAvatars`: the players' profile pictures; `googleSignIn`: fakes of Google and join.cur8 (none: not offered)
  */
 export async function buildTestApp(options = {}) {
   const { policy = {}, marketplacePolicy = {}, timePolicy = {}, publishing = null, chainPolicies = {}, env = {}, database, content } = options;
@@ -158,7 +160,7 @@ export async function buildTestApp(options = {}) {
     paymentProviders,
     defaultNetwork: "steem",
     database: db,
-    content: content ?? (await bundledContent()),
+    content: withWheel(content ?? (await bundledContent()), options.chaosWheel),
     identityPolicyOverrides: policy,
     marketplacePolicy,
     salesPolicy: options.salesPolicy,
@@ -176,6 +178,17 @@ export async function buildTestApp(options = {}) {
     googleSignIn: options.googleSignIn,
   });
   return { app, clock, chain, ledger, users: app.users, sessions: app.sessions, challenges: app.challenges, logger, config, database: db };
+}
+
+/**
+ * @param {Awaited<ReturnType<typeof readServerContent>>} content
+ * @param {boolean | object | undefined} wheel
+ */
+function withWheel(content, wheel) {
+  if (wheel === true) {
+    return content;
+  }
+  return { ...content, chaosWheel: wheel === undefined || wheel === false ? null : wheel };
 }
 
 /**

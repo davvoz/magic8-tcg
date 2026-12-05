@@ -17,16 +17,8 @@
       "count": 2
     },
     {
-      "cardId": "charging_ram",
-      "count": 1
-    },
-    {
       "cardId": "crypt_stalker",
       "count": 3
-    },
-    {
-      "cardId": "pyre_chanter",
-      "count": 2
     },
     {
       "cardId": "stampeding_boar",
@@ -35,10 +27,6 @@
     {
       "cardId": "wildheart_druid",
       "count": 3
-    },
-    {
-      "cardId": "forge_warden",
-      "count": 1
     },
     {
       "cardId": "great_elk",
@@ -59,6 +47,18 @@
     {
       "cardId": "overgrowth",
       "count": 2
+    },
+    {
+      "cardId": "thorncrown_stag",
+      "count": 1
+    },
+    {
+      "cardId": "mercenary_captain",
+      "count": 2
+    },
+    {
+      "cardId": "blazeheart_berserker",
+      "count": 1
     }
   ]
 }

@@ -12,12 +12,14 @@ import { END_PATCHES } from "./patches/endPatches.js";
 import { INTERFACE_PATCHES } from "./patches/interfacePatches.js";
 import { MAGIC_PATCHES } from "./patches/magicPatches.js";
 import { TURN_PATCHES } from "./patches/turnPatches.js";
+import { WHEEL_PATCHES } from "./patches/wheelPatches.js";
 
 /** @returns {SoundBank} */
 export function createCoreSoundBank() {
   return new SoundBank()
     .registerAll(INTERFACE_PATCHES)
     .registerAll(COIN_PATCHES)
+    .registerAll(WHEEL_PATCHES)
     .registerAll(CARD_PATCHES)
     .registerAll(MAGIC_PATCHES)
     .registerAll(COMBAT_PATCHES)
